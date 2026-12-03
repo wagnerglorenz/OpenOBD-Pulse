@@ -2,18 +2,36 @@
 <html lang="pt-BR" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>OpenOBD Pulse — Telemetria &amp; Diagnóstico Automotivo</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png" />
   <meta name="theme-color" content="#0b0f17" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="OpenOBD Pulse" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     html, body { overscroll-behavior-y: none; overscroll-behavior: none; touch-action: pan-y; }
-    body { font-family: system-ui, -apple-system, sans-serif; background-color: #0b0f17; color: #e2e8f0; padding-bottom: 4.5rem; }
+    body { font-family: system-ui, -apple-system, sans-serif; background-color: #0b0f17; color: #e2e8f0; padding-bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+    header { padding-top: max(0.5rem, env(safe-area-inset-top)); }
+    nav { padding-bottom: env(safe-area-inset-bottom); }
+    .nav-tab-btn { min-height: 44px; }
+    #toastBanner { bottom: calc(5rem + env(safe-area-inset-bottom)); }
+    #mapHudControls { top: max(0.75rem, env(safe-area-inset-top)); }
+    #mapHudCard { bottom: max(1rem, env(safe-area-inset-bottom)); }
+    @supports (-webkit-touch-callout: none) {
+      input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
+    }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
     .card { background-color: #0f172a; border: 1px solid #1e293b; border-radius: 1rem; }
     #routeMap { height: 280px; width: 100%; border-radius: 0.75rem; z-index: 10; }
@@ -73,6 +91,26 @@
       <div class="flex items-center justify-end gap-2 pt-1">
         <button id="btnCopyBreakingLink" type="button" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs">📋 Copiar Link</button>
         <button type="button" onclick="document.getElementById('breakingUpdateModal').classList.add('hidden')" class="px-3 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Instalação no iPhone (iOS Safari) -->
+  <div id="iosInstallModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="card max-w-md w-full p-5 space-y-3 border-cyan-500/50 shadow-2xl">
+      <div class="flex items-center justify-between gap-2">
+        <div class="text-base font-black text-cyan-300">📲 Instalar no iPhone (iOS)</div>
+        <button id="btnCloseIosInstallModal" type="button" class="text-slate-400 hover:text-white text-lg font-bold px-2 py-1">✕</button>
+      </div>
+      <ol class="text-xs text-slate-200 space-y-2 list-decimal list-inside leading-relaxed">
+        <li>Abra este link no <b>Safari</b> (ou Chrome no iOS 16.4+) e toque no botão <b>Compartilhar (⬆️)</b>.</li>
+        <li>Role e escolha <b>"Adicionar à Tela de Início"</b> e confirme em <b>Adicionar</b>.</li>
+      </ol>
+      <div class="bg-slate-950 border border-emerald-500/30 rounded-xl p-2.5 text-[11px] text-slate-300 leading-relaxed">
+        🔒 <b>Por que instalar?</b> Abre em tela cheia e protege suas viagens e abastecimentos contra a limpeza automática do Safari após 7 dias sem uso.
+      </div>
+      <div class="bg-slate-950 border border-amber-500/30 rounded-xl p-2.5 text-[11px] text-slate-300 leading-relaxed">
+        📡 <b>Sobre o Scanner OBD-II no iPhone:</b> O modo <b>📍 Só GPS + Mapa HUD + Posto/Custos</b> funciona direto no Safari. Para conectar um <b>scanner OBD-II BLE (4.0/5.0)</b> ao vivo, abra este mesmo link no navegador gratuito <b>Bluefy</b> (App Store).
       </div>
     </div>
   </div>
@@ -989,7 +1027,7 @@
           <div id="terminalOutput" class="mt-2 h-32 overflow-y-auto mono text-[10px] space-y-1 text-slate-300"></div>
           <div class="mt-2 pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <button id="btnCheckUpdateManual" type="button" class="px-2.5 py-1.5 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/40 text-[11px] font-semibold">
-              🔄 Verificar Atualização (<span id="appVersionBadge">v1.9.0</span>)
+              🔄 Verificar Atualização (<span id="appVersionBadge">v2.3.0</span>)
             </button>
             <button id="btnResetVehicles" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 text-[11px] font-semibold">
               🔄 Resetar veículos e configuração inicial
@@ -1007,7 +1045,7 @@
             <img src="./icon.svg" class="w-11 h-11 rounded-xl border border-slate-700" alt="OpenOBD Pulse" />
             <div>
               <h2 class="text-base font-black text-white">OPEN<span class="text-cyan-400">OBD</span> <span class="text-emerald-400">PULSE</span></h2>
-              <p class="text-xs text-emerald-300 font-bold">Versão instalada: <span id="aboutAppVersion">v2.0.0</span></p>
+              <p class="text-xs text-emerald-300 font-bold">Versão instalada: <span id="aboutAppVersion">v2.3.0</span></p>
             </div>
           </div>
           <button id="btnCheckUpdateAbout" type="button" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs">
@@ -1034,7 +1072,7 @@
     </div>
 
     <!-- Controles Topo Esquerdo -->
-    <div class="fixed top-3 left-3 z-[1000] flex flex-wrap items-center gap-2">
+    <div id="mapHudControls" class="fixed top-3 left-3 z-[1000] flex flex-wrap items-center gap-2">
       <button id="btnCloseMapHud" type="button" class="px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-white text-xs font-bold shadow-lg backdrop-blur">
         ✕ Voltar
       </button>
@@ -1050,7 +1088,7 @@
     </div>
 
     <!-- HUD Flutuante no Canto -->
-    <div class="fixed bottom-4 right-3 left-3 sm:left-auto sm:w-80 z-[1000] bg-slate-950/85 backdrop-blur-md border border-cyan-500/40 rounded-2xl p-3 shadow-2xl space-y-2">
+    <div id="mapHudCard" class="fixed bottom-4 right-3 left-3 sm:left-auto sm:w-80 z-[1000] bg-slate-950/85 backdrop-blur-md border border-cyan-500/40 rounded-2xl p-3 shadow-2xl space-y-2">
       <div class="flex items-baseline justify-between">
         <div>
           <span id="hudSpeed" class="mono text-3xl font-black text-white">--</span>
@@ -1112,6 +1150,9 @@
   </nav>
 
   <script>
+    const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const IS_STANDALONE = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+
     const SPP_UUID = '00001101-0000-1000-8000-00805f9b34fb';
     const STORAGE_KEY = 'civic2007_obd_sessions_v2';
     const REFUELS_KEY = 'civic2007_refuels_v1';
@@ -1230,13 +1271,17 @@
     }
 
     async function requestWakeLock() {
-      if (!appState.keepScreenOn) return;
+      if (!appState.keepScreenOn) return false;
       if ('wakeLock' in navigator && !appState.wakeLock) {
         try {
           appState.wakeLock = await navigator.wakeLock.request('screen');
           appState.wakeLock.addEventListener('release', () => { appState.wakeLock = null; });
-        } catch {}
+          return true;
+        } catch {
+          return false;
+        }
       }
+      return Boolean(appState.wakeLock);
     }
 
     async function releaseWakeLock() {
@@ -1282,6 +1327,38 @@
           ? 'px-3 py-2 rounded-xl bg-purple-600/90 hover:bg-purple-500 border border-purple-400/50 text-white text-xs font-bold shadow-lg backdrop-blur'
           : 'px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold shadow-lg backdrop-blur';
       }
+    }
+
+    let _speechUnlocked = false;
+    function unlockSpeechSynthesis() {
+      if (_speechUnlocked || !IS_IOS || !('speechSynthesis' in window)) return;
+      _speechUnlocked = true;
+      try {
+        const u = new SpeechSynthesisUtterance('');
+        u.volume = 0;
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
+
+    async function exportOrDownloadFile(blob, fileName, shareTitle = '', shareText = '') {
+      try {
+        const file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ title: shareTitle || fileName, text: shareText || '', files: [file] });
+            return;
+          } catch {}
+        }
+      } catch {}
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
     }
 
     function speakAlert(key, text, cooldownMs = 90000) {
@@ -1908,7 +1985,6 @@
       saveVehicles();
       renderVehiclesListContainer();
       if (typeof renderAllSessionViews === 'function') renderAllSessionViews();
-      if (typeof renderRefuels === 'function') renderRefuels();
       if (typeof renderKnownPlaces === 'function') renderKnownPlaces();
       if (typeof renderDiscoveredSensorsBox === 'function') renderDiscoveredSensorsBox();
       showToast('Veículo ativo alterado!');
@@ -3610,10 +3686,8 @@
       if (!s || !s.rows.length) return showToast('Sessão sem amostras.');
       const cols = Object.keys(s.rows[0]);
       const csv = [cols.join(','), ...s.rows.map((r) => cols.map((c) => r[c] ?? '').join(','))].join('\n');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-      a.download = `civic2007_${s.startedAt.slice(0, 19).replace(/[:T]/g, '-')}.csv`;
-      a.click();
+      const fileName = `openobd_${s.startedAt.slice(0, 19).replace(/[:T]/g, '-')}.csv`;
+      exportOrDownloadFile(new Blob([csv], { type: 'text/csv;charset=utf-8' }), fileName, 'Viagem OpenOBD Pulse', s.routeTag || s.label);
     };
 
     window.deleteSession = (id) => {
@@ -3805,7 +3879,16 @@
     }
 
     async function connectSerialSPP() {
+      unlockSpeechSynthesis();
       if (!('serial' in navigator)) {
+        if (IS_IOS && 'bluetooth' in navigator) {
+          showToast('🍎 Navegador BLE detectado — conectando via OBD-II BLE...');
+          return connectBLE();
+        }
+        if (IS_IOS) {
+          setConnBanner('waiting', '🍎 iPhone: o Safari/Chrome bloqueia Bluetooth na web. Use "📍 Só GPS" + Mapa HUD aqui, ou abra no app gratuito Bluefy (App Store) com scanner OBD-II BLE.');
+          return showToast('No iPhone, use "📍 Só GPS" ou o navegador Bluefy (BLE).');
+        }
         setConnBanner('error', '❌ Use o Google Chrome no Android (Web Serial indisponível).');
         return showToast('Use o Google Chrome.');
       }
@@ -3829,7 +3912,14 @@
     }
 
     async function connectBLE() {
-      if (!('bluetooth' in navigator)) return showToast('Web Bluetooth indisponível. Use o Chrome.');
+      unlockSpeechSynthesis();
+      if (!('bluetooth' in navigator)) {
+        if (IS_IOS) {
+          setConnBanner('waiting', '🍎 Web Bluetooth não existe no Safari/Chrome do iPhone. Para scanner OBD-II BLE no iOS, abra este link no navegador gratuito Bluefy (App Store).');
+          return showToast('No iPhone, use o navegador Bluefy (App Store) para OBD-II BLE.');
+        }
+        return showToast('Web Bluetooth indisponível. Use o Chrome.');
+      }
       try {
         setConnBanner('connecting', '⏳ Selecione o scanner na lista BLE...');
         const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: KNOWN_OBD_SERVICES });
@@ -3862,6 +3952,10 @@
     }
 
     async function forgetSerialPorts() {
+      if (!('serial' in navigator)) {
+        showToast(IS_IOS ? 'No iPhone, gerencie o Bluetooth em Ajustes > Bluetooth.' : 'Web Serial indisponível neste navegador.');
+        return;
+      }
       try {
         appState.liveRunning = false;
         if (appState.serialPort) { await safeClosePort(appState.serialPort); appState.serialPort = null; }
@@ -4316,7 +4410,7 @@
       );
     }
 
-    const APP_VERSION = '2.2.0';
+    const APP_VERSION = '2.3.0';
     const LOCAL_SCHEMA_VERSION = 2;
     let swRegistrationRef = null;
 
@@ -4329,6 +4423,7 @@
       if (!box) return;
 
       const fallback = [
+        { ver: 'v2.3.0', items: ['Compatibilidade iPhone (iOS): ícones Apple, safe-area (Notch/Home), anti-zoom em campos e guia de instalação no Safari', 'Correção de erro no iPhone ao limpar pareamento e avisos claros para Modo Só GPS ou navegador Bluefy (BLE)', 'Exportação CSV/JSON compatível com PWA iOS e destravamento de alertas por voz no Safari'] },
         { ver: 'v2.0.0', items: ['Botão do Mapa HUD ampliado ao lado de Só GPS', 'Nova aba Sobre com versão e melhorias', 'Medidor de Economia no lugar da Água no HUD do mapa (mantendo alerta térmico)'] },
         { ver: 'v1.9.0', items: ['Atualização dentro do app via botão Update sem desinstalar', 'Aviso automático para reinstalação quando não for retrocompatível'] },
         { ver: 'v1.8.0', items: ['Busca gratuita FIPE/NHTSA no cadastro de carros', 'Auto-descoberta real de sensores OBD-II (0100/0120/0140) salva no catálogo local'] },
@@ -4454,6 +4549,7 @@
       startGpsAlwaysOn();
 
       document.getElementById('btnGpsOnlyMode')?.addEventListener('click', () => {
+        unlockSpeechSynthesis();
         if (appState.gpsOnlyRunning) {
           clearInterval(appState.gpsOnlyTimer);
           appState.gpsOnlyTimer = null;
@@ -4493,6 +4589,7 @@
       });
 
       document.getElementById('btnToggleVoiceAlerts')?.addEventListener('click', () => {
+        unlockSpeechSynthesis();
         appState.voiceAlerts = !appState.voiceAlerts;
         updatePowerButtonsUi();
         if (appState.voiceAlerts) speakAlert('test_voice', 'Alertas por voz ativados.', 1000);
@@ -4549,16 +4646,23 @@
       });
       document.getElementById('btnToggleWakeLock')?.addEventListener('click', async () => {
         appState.keepScreenOn = !appState.keepScreenOn;
-        if (appState.keepScreenOn) await requestWakeLock();
-        else await releaseWakeLock();
-        updatePowerButtonsUi();
-        showToast(appState.keepScreenOn ? '🔆 Tela mantida ligada ao dirigir.' : '🌙 Tela liberada para bloquear normalmente.');
+        if (appState.keepScreenOn) {
+          const ok = await requestWakeLock();
+          updatePowerButtonsUi();
+          showToast(ok ? '🔆 Tela mantida ligada ao dirigir.' : '🔆 Wake Lock indisponível neste navegador — ajuste o bloqueio automático do aparelho.');
+        } else {
+          await releaseWakeLock();
+          updatePowerButtonsUi();
+          showToast('🌙 Tela liberada para bloquear normalmente.');
+        }
       });
       document.getElementById('btnToggleBgAudio')?.addEventListener('click', () => {
         appState.bgAudioEnabled = !appState.bgAudioEnabled;
         if (appState.bgAudioEnabled) {
           startSilentBgAudio();
-          showToast('🔋 Modo 2º plano ativado (dica: desative a otimização de bateria do Chrome no Android).');
+          showToast(IS_IOS
+            ? '🍎 No iPhone, o Safari pausa o GPS com a tela apagada. Mantenha "🔆 Tela Ligada: ON".'
+            : '🔋 Modo 2º plano ativado (dica: desative a otimização de bateria do Chrome no Android).');
         } else {
           stopSilentBgAudio();
           showToast('🔋 Modo 2º plano desativado.');
@@ -4751,10 +4855,8 @@
         if (!appState.refuels.length) return showToast('Nenhum abastecimento registrado ainda.');
         const cols = ['ts', 'label', 'odoKm', 'deltaKm', 'liters', 'pricePerLiter', 'totalCost', 'pumpKml', 'costPerKm', 'obdKml', 'fullTank'];
         const csv = [cols.join(','), ...appState.refuels.map((r) => cols.map((c) => r[c] ?? '').join(','))].join('\n');
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-        a.download = `civic2007_abastecimentos_${new Date().toISOString().slice(0, 10)}.csv`;
-        a.click();
+        const fileName = `openobd_abastecimentos_${new Date().toISOString().slice(0, 10)}.csv`;
+        exportOrDownloadFile(new Blob([csv], { type: 'text/csv;charset=utf-8' }), fileName, 'Abastecimentos OpenOBD Pulse', 'Histórico de abastecimentos');
       });
 
       document.getElementById('closeToastBtn').addEventListener('click', () => document.getElementById('toastBanner').classList.add('hidden'));
@@ -4787,17 +4889,7 @@
         };
         const jsonBlob = new Blob([JSON.stringify(profile, null, 2)], { type: 'application/json' });
         const safeName = `${v.brand || 'carro'}_${v.model || 'perfil'}`.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-        const file = new File([jsonBlob], `openobd_perfil_${safeName}.json`, { type: 'application/json' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          try {
-            await navigator.share({ title: `Perfil ${v.brand} ${v.model}`, text: 'Ficha técnica e sensores OBD-II (sem viagens/GPS)', files: [file] });
-            return;
-          } catch {}
-        }
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(jsonBlob);
-        a.download = file.name;
-        a.click();
+        await exportOrDownloadFile(jsonBlob, `openobd_perfil_${safeName}.json`, `Perfil ${v.brand} ${v.model}`, 'Ficha técnica e sensores OBD-II (sem viagens/GPS)');
       });
       document.getElementById('btnImportVehicleProfile')?.addEventListener('click', () => {
         document.getElementById('importVehicleProfileInput')?.click();
@@ -4887,7 +4979,7 @@
         const activeVeh = getActiveVehicle();
         const payload = {
           app: 'OpenOBD Pulse',
-          version: '2.2.0',
+          version: APP_VERSION,
           exportedAt: new Date().toISOString(),
           vehicle: activeVeh,
           allVehicles: appState.vehicles,
@@ -4901,17 +4993,7 @@
         };
         const jsonBlob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
         const fileName = `openobd_pulse_backup_${new Date().toISOString().slice(0, 10)}.json`;
-        const file = new File([jsonBlob], fileName, { type: 'application/json' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          try {
-            await navigator.share({ title: 'Backup OpenOBD Pulse', text: 'Histórico de viagens, veículos e abastecimentos', files: [file] });
-            return;
-          } catch {}
-        }
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(jsonBlob);
-        a.download = fileName;
-        a.click();
+        await exportOrDownloadFile(jsonBlob, fileName, 'Backup OpenOBD Pulse', 'Histórico de viagens, veículos e abastecimentos');
       });
 
       document.getElementById('btnToggleRoute').addEventListener('click', () => {
@@ -4987,6 +5069,7 @@
       });
 
       document.getElementById('btnToggleLive').addEventListener('click', () => {
+        unlockSpeechSynthesis();
         if (appState.liveRunning) {
           appState.liveRunning = false;
           setLiveButtonUi(false);
@@ -5020,17 +5103,33 @@
       });
       setTimeout(() => checkForAppUpdates(false), 3000);
       let deferredInstallPrompt = null;
+      const installBtn = document.getElementById('btnInstallApp');
+      const iosModal = document.getElementById('iosInstallModal');
+      document.getElementById('btnCloseIosInstallModal')?.addEventListener('click', () => iosModal?.classList.add('hidden'));
+      iosModal?.addEventListener('click', (e) => {
+        if (e.target === iosModal) iosModal.classList.add('hidden');
+      });
+      if (IS_IOS && !IS_STANDALONE && installBtn) {
+        installBtn.classList.remove('hidden');
+        installBtn.title = 'Instalar no iPhone';
+      }
+      if (IS_IOS && !('serial' in navigator) && !('bluetooth' in navigator)) {
+        setConnBanner('waiting', '🍎 iPhone: use "📍 Só GPS" + "🗺️ Mapa HUD" aqui, ou abra no Bluefy (App Store) com scanner OBD-II BLE.');
+      }
       window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         deferredInstallPrompt = e;
-        document.getElementById('btnInstallApp').classList.remove('hidden');
+        installBtn?.classList.remove('hidden');
       });
-      document.getElementById('btnInstallApp').addEventListener('click', async () => {
-        if (!deferredInstallPrompt) return;
-        deferredInstallPrompt.prompt();
-        await deferredInstallPrompt.userChoice;
-        deferredInstallPrompt = null;
-        document.getElementById('btnInstallApp').classList.add('hidden');
+      installBtn?.addEventListener('click', async () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          installBtn.classList.add('hidden');
+        } else if (IS_IOS) {
+          iosModal?.classList.remove('hidden');
+        }
       });
 
       if ('serial' in navigator && navigator.serial.getPorts) {
