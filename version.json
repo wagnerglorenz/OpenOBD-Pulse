@@ -1,9 +1,9 @@
 {
-  "version": "2.2.0",
+  "version": "2.3.0",
   "minCompatibleVersion": "1.0.0",
   "schemaVersion": 2,
   "minCompatibleSchema": 1,
   "requiresReinstall": false,
   "downloadUrl": "https://wagnerglorenz.github.io/OpenOBD-Pulse/",
-  "notes": "10 perfis térmicos específicos por família de motor (Honda, VW EA111/TSI, GM, Fiat, Toyota, Hyundai, Ford, Renault, Jeep)."
+  "notes": "Compatibilidade com iPhone (iOS): ícones Apple, safe-area (Notch/Home), anti-zoom em campos, guia de instalação no Safari e tratamento de OBD-II/GPS no iOS (mantendo Android como foco principal)."
 }
