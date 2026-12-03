@@ -13,6 +13,16 @@
 
 ---
 
+## 📱 Compatibilidade: Android (Foco Principal) & iPhone (iOS)
+
+- **Android (Foco Principal — Experiência Completa)**: Instale como PWA pelo Google Chrome. Suporta conexão direta ao scanner OBD-II via **Web Serial (Bluetooth Classic SPP)** e **Web Bluetooth (BLE)**, gravação contínua e alertas por voz.
+- **iPhone / iOS (Compatibilidade PWA)**:
+  - **Instalação**: Abra no **Safari**, toque em **Compartilhar (⬆️)** e escolha **"Adicionar à Tela de Início"** (protege os dados locais contra limpeza automática do Safari e abre em tela cheia respeitando Notch/Dynamic Island).
+  - **Recursos Nativos no Safari**: **Modo `📍 Só GPS`**, **Mapa HUD ao vivo**, **Diário de Posto & Tanque**, **Custos & Manutenção** e exportação via folha de compartilhamento do iOS funcionam normalmente.
+  - **Scanner OBD-II no iPhone**: Como o Safari/WebKit não suporta Web Serial nem Web Bluetooth, para ler sensores ao vivo no iPhone utilize um **scanner OBD-II BLE (4.0/5.0)** abrindo o link no navegador gratuito **Bluefy** (App Store). Scanners Bluetooth Classic (SPP) antigos não são compatíveis com iOS.
+
+---
+
 ## ⚡ Principais Funcionalidades
 
 - **Assistente Inicial de Configuração (Setup Wizard)**: Cadastro de múltiplos veículos (marca, modelo, cilindrada do motor, tipo de câmbio e combustível).

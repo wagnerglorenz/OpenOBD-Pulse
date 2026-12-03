@@ -4,6 +4,16 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v2.3.0] - 2026-12-03
+### Compatibilidade iPhone (iOS) — mantendo Android como foco principal
+- **PWA Instalável no iOS (`index.html`)**: Adicionadas meta tags `apple-mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style="black-translucent"`, `apple-mobile-web-app-title`, `apple-touch-icon` (192px e 512px) e modal de instalação passo a passo no Safari (`#iosInstallModal`) ativado pelo botão `📲` quando fora do modo standalone.
+- **Safe Area & Anti-Zoom no Safari (`index.html`)**: Adicionado `viewport-fit=cover`, espaçamentos `env(safe-area-inset-top)` / `env(safe-area-inset-bottom)` no topo, barra de navegação (`min-height: 44px`), toast e controles do Mapa HUD, além de regra CSS exclusiva para iOS (`@supports (-webkit-touch-callout: none)`) mantendo `font-size: 16px` em inputs/selects para evitar zoom automático sem alterar o layout do Android.
+- **Tratamento Seguro de Bluetooth/Serial no iOS**: Corrigido erro de runtime em `forgetSerialPorts()` quando `navigator.serial` não existe; `connectSerialSPP()` e `connectBLE()` agora exibem orientações claras no iPhone (Modo `📍 Só GPS` + Mapa HUD no Safari, ou uso do navegador gratuito **Bluefy** com scanner OBD-II BLE 4.0/5.0).
+- **Exportação, Voz e 2º Plano no iOS**: Helper unificado `exportOrDownloadFile` (priorizando `navigator.share` com fallback DOM-safe), destravamento de `speechSynthesis` no primeiro gesto no iOS, retorno de status em `requestWakeLock()` e aviso contextual no botão `🔋 2º Plano`.
+- **Service Worker (`sw.js`)**: Cache atualizado para `openobd-pulse-v14`.
+
+---
+
 ## [v2.2.0] - 2026-11-17
 ### Adicionado
 - **10 Perfis Térmicos Específicos por Família de Motor (`THERMAL_PROFILES`)**: Honda R18/i-VTEC, VW EA111, VW EA211 TSI, GM Onix/Tracker, Fiat Firefly/GSE, Toyota Dual VVT-i, Hyundai Kappa, Ford Dragon, Renault K4M/SCe e Jeep E-TorQ/T270 com seleção automática ou manual no cadastro de veículos.
