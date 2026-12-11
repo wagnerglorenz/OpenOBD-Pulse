@@ -34,6 +34,17 @@
 
 ---
 
+## 🧪 Como Funciona a Análise de Combustível (OBD-II)
+
+Como carros a gasolina não têm sensor físico de álcool, o aplicativo estima a mistura lendo diretamente pela central do carro (OBD-II) o **STFT (`PID 0106`)** — que mostra quanto combustível a injeção precisa adicionar ou cortar — junto com a leitura da **sonda lambda (`PID 0134` vs. alvo `PID 0144`)**, sempre com o motor quente (**≥ 72°C**) e em malha fechada (*Closed Loop*). Como a gasolina pura tem relação ar/combustível de **14,7:1** e o etanol anidro de **9,0:1**, cada **1% a mais de álcool** na bomba exige cerca de **+0,43%** a mais de combustível para manter a queima ideal ($\lambda = 1$); assim, dividimos a correção efetiva da injeção por 0,43 sobre a base calibrada (26,5%) para obter o percentual aproximado de **Álcool Anidro** e **Gasolina Pura** — aguardando **3 viagens válidas (≥ 0,30 km)** após abastecer para que o restinho do combustível anterior no tanque não distorça o resultado.
+
+### Referências Técnicas e Normativas
+- **Padrão OBD-II SAE J1979 (Mode 01)**: `PID 0106` (STFT Bank 1), `PID 0134` (Wideband O2 $\lambda$ Real), `PID 0144` (Commanded Equivalence Ratio $\lambda$ Alvo), `PID 0105` (Temp. Água), `PID 0103` (Fuel System Status) e `PID 010C` (RPM).
+- **Química Estequiométrica (AFR)**: Gasolina pura ($\approx 14{,}7:1$) vs. Etanol anidro ($\approx 9{,}0:1$) → misturas de referência `E25` (`13,28:1`), `E27` (`13,15:1`), `E30` (`12,99:1`) e `E32` (`12,88:1`).
+- **Regulamentação Brasileira (CNPE / ANP)**: Faixas de classificação alinhadas às misturas obrigatórias vigentes no Brasil (Resolução CNPE nº 9/2025, Resolução ANP nº 988/2025 e evolução E30/E32).
+
+---
+
 ## 📜 Licença
 
 Proprietário — Uso Gratuito (**Freemium**).

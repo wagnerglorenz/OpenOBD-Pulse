@@ -4,6 +4,16 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v2.4.0] - 2026-12-11
+### Adicionado & Corrigido
+- **Edição do Último Posto (e Histórico) com Botão `💾 Salvar` (`index.html`)**: Adicionado botão `✏️ Editar Posto` no dossiê da leva ativa e em cada abastecimento do histórico, abrindo modal (`#editRefuelStationModal`) com sugestões de postos anteriores (`#knownStationsList`) e opção de salvar alterações no nome do posto e tipo de combustível.
+- **Botão Informativo `ℹ️ Como calculamos` (`#fuelCalcInfoModal`)**: Explicação completa e transparente da metodologia de cálculo (PIDs OBD-II SAE J1979 `0106`, `0134`, `0144`, `0105`, `0103`, `010C`, base estequiométrica Gasolina `14,7:1` vs. Etanol `9,0:1` e motivo da carência de 3 viagens).
+- **Limpeza Automática ao Reabastecer + Carência de 3 Viagens Válidas**: Ao registrar um novo abastecimento, a análise química anterior é imediatamente limpa (`resetMixtureUiBox`) e permanece bloqueada até completar **3 viagens válidas (`>= 0,30 km`)** para eliminar o efeito do combustível residual no fundo do tanque e na linha.
+- **Correção de Horário no Abastecimento do Dia Atual**: `saveRefuelRecord()` agora usa o horário exato atual quando a data selecionada é hoje, evitando que viagens feitas mais cedo no mesmo dia entrem na leva nova.
+- **Service Worker (`sw.js`)**: Cache atualizado para `openobd-pulse-v15`.
+
+---
+
 ## [v2.3.0] - 2026-12-03
 ### Compatibilidade iPhone (iOS) — mantendo Android como foco principal
 - **PWA Instalável no iOS (`index.html`)**: Adicionadas meta tags `apple-mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style="black-translucent"`, `apple-mobile-web-app-title`, `apple-touch-icon` (192px e 512px) e modal de instalação passo a passo no Safari (`#iosInstallModal`) ativado pelo botão `📲` quando fora do modo standalone.

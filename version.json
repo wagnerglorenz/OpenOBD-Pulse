@@ -1,9 +1,9 @@
 {
-  "version": "2.3.0",
+  "version": "2.4.0",
   "minCompatibleVersion": "1.0.0",
   "schemaVersion": 2,
   "minCompatibleSchema": 1,
   "requiresReinstall": false,
   "downloadUrl": "https://wagnerglorenz.github.io/OpenOBD-Pulse/",
-  "notes": "Compatibilidade com iPhone (iOS): ícones Apple, safe-area (Notch/Home), anti-zoom em campos, guia de instalação no Safari e tratamento de OBD-II/GPS no iOS (mantendo Android como foco principal)."
+  "notes": "Edição do último posto com Salvar, botão ℹ️ explicando o cálculo de combustível, limpeza ao reabastecer e carência de 3 viagens válidas."
 }
