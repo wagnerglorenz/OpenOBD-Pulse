@@ -4,6 +4,16 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v2.4.1] - 2026-12-11
+### Corrigido
+- **Distância e Tempo Real em 2º Plano (`summarizeSession` em `index.html`)**: Corrigido o cálculo que truncava intervalos `> 15s` para `1s`; agora utiliza distância real por Haversine entre coordenadas GPS válidas e tempo real decorrido em gaps de segundo plano ou modo `Só GPS`.
+- **Gravação Contínua no Modo Só GPS (`recordGpsOnlyPoint` / `startGpsAlwaysOn`)**: Pontos agora são gravados diretamente no callback do `watchPosition` (além do fallback `setInterval` e eventos `visibilitychange`), garantindo registro e salvamento mesmo quando timers são limitados pelo navegador.
+- **Prevenção de Corridas Picotadas (`startNewSession` / `handleAutoTripTick`)**: Sessões encerradas automaticamente podem ser retomadas em até 5 minutos, pausas causadas por congelamento em 2º plano não disparam `"Parado > 2 min"` indevidamente e o limite de falhas de `010C` subiu para 6 leituras.
+- **Modo 2º Plano + Música (`startSilentBgAudio`)**: Adicionada detecção de pausa por foco de áudio para avisar o usuário e tentar retomar ao retornar para o app.
+- **Service Worker (`sw.js`)**: Cache atualizado para `openobd-pulse-v16`.
+
+---
+
 ## [v2.4.0] - 2026-12-11
 ### Adicionado & Corrigido
 - **Edição do Último Posto (e Histórico) com Botão `💾 Salvar` (`index.html`)**: Adicionado botão `✏️ Editar Posto` no dossiê da leva ativa e em cada abastecimento do histórico, abrindo modal (`#editRefuelStationModal`) com sugestões de postos anteriores (`#knownStationsList`) e opção de salvar alterações no nome do posto e tipo de combustível.

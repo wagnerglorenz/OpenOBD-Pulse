@@ -1484,8 +1484,23 @@
           const a = new Audio(silentWav);
           a.loop = true;
           a.volume = 0.01;
+          a.addEventListener('pause', () => {
+            if (appState.bgAudioEnabled && !appState.bgAudioManualStop) {
+              const bBtn = document.getElementById('btnToggleBgAudio');
+              if (bBtn) bBtn.textContent = '🔋 2º Plano: Pausado (áudio)';
+              if (!appState.bgAudioPauseWarned) {
+                appState.bgAudioPauseWarned = true;
+                showToast('🎵 Outro app de áudio pausou o 2º plano da PWA. Mantenha o app na tela ou use tela dividida para não perder pontos.');
+              }
+            }
+          });
+          a.addEventListener('play', () => {
+            appState.bgAudioPauseWarned = false;
+            updatePowerButtonsUi();
+          });
           appState.bgAudioEl = a;
         }
+        appState.bgAudioManualStop = false;
         appState.bgAudioEl.play().catch(() => {});
         if ('mediaSession' in navigator) {
           navigator.mediaSession.metadata = new MediaMetadata({
@@ -1497,14 +1512,26 @@
     }
 
     function stopSilentBgAudio() {
+      appState.bgAudioManualStop = true;
       try { appState.bgAudioEl?.pause(); } catch {}
     }
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && appState.keepScreenOn && appState.mode !== 'DISCONNECTED') {
-        requestWakeLock();
-      } else if (document.visibilityState === 'hidden' && appState.currentSessionId) {
-        saveSessions();
+      if (document.visibilityState === 'visible') {
+        if (appState.keepScreenOn && appState.mode !== 'DISCONNECTED') {
+          requestWakeLock();
+        }
+        if (appState.bgAudioEnabled && appState.bgAudioEl?.paused) {
+          appState.bgAudioEl.play().catch(() => {});
+        }
+        if (appState.gpsOnlyRunning && typeof recordGpsOnlyPoint === 'function') {
+          recordGpsOnlyPoint(true);
+        }
+      } else if (document.visibilityState === 'hidden') {
+        if (appState.gpsOnlyRunning && typeof recordGpsOnlyPoint === 'function') {
+          recordGpsOnlyPoint(true);
+        }
+        if (appState.currentSessionId) saveSessions();
       }
     });
 
@@ -1645,13 +1672,21 @@
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i];
         const prev = i > 0 ? rows[i - 1] : null;
-        let dt = prev ? (new Date(r.ts) - new Date(prev.ts)) / 1000 : 1;
-        if (dt <= 0 || dt > 15) dt = 1;
+        const rawDt = prev ? (new Date(r.ts) - new Date(prev.ts)) / 1000 : 1;
+        const validDt = rawDt > 0 ? rawDt : 1;
+        const hasGpsPair = prev && prev.lat && prev.lon && r.lat && r.lon;
+        const gpsDistKm = hasGpsPair ? haversineMeters(+prev.lat, +prev.lon, +r.lat, +r.lon) / 1000 : 0;
+        const realisticGps = hasGpsPair && gpsDistKm <= Math.max(0.05, (validDt / 3600) * 220);
+        const dt = (validDt <= 15) ? validDt : (realisticGps && validDt <= 1800 ? validDt : 1);
         totalSec += dt;
         const spd = r.speed || 0;
         const flh = r.fuelLh || 0;
         if ((r.coolant || 0) > maxCoolant) maxCoolant = r.coolant;
-        distKm += spd * (dt / 3600);
+        if ((s.isGpsOnly || validDt > 15) && realisticGps) {
+          distKm += gpsDistKm;
+        } else {
+          distKm += spd * (dt / 3600);
+        }
         liters += flh * (dt / 3600);
         if (spd > 10) moving = true;
         if (spd <= 2 && (r.rpm || 0) > 300) {
@@ -3105,8 +3140,23 @@
       showToast(pumpKml ? `Salvo! Rodou +${deltaKm} km • Média: ${pumpKml} km/L` : `1º Abastecimento salvo (${odoKm} km)!`);
     }
 
-    function startNewSession(reason, routeTag = '', routeType = '') {
+    function startNewSession(reason, routeTag = '', routeType = '', isGpsOnly = false) {
       const now = new Date();
+      const latest = appState.sessions[0];
+      if (
+        latest &&
+        latest.autoClosed &&
+        latest.vehicleId === getActiveVehicleId() &&
+        Boolean(latest.isGpsOnly) === Boolean(isGpsOnly) &&
+        (now.getTime() - new Date(latest.endedAt || latest.startedAt).getTime()) < 300000
+      ) {
+        latest.autoClosed = false;
+        latest.endedAt = now.toISOString();
+        appState.currentSessionId = latest.id;
+        document.getElementById('sessionLabel').textContent = `${latest.routeTag ? latest.routeTag + ' • ' : ''}${latest.label}`;
+        saveSessions();
+        return latest;
+      }
       const id = 'sess_' + now.getTime();
       const sess = {
         id,
@@ -3117,6 +3167,8 @@
         reason,
         routeTag,
         routeType,
+        isGpsOnly: Boolean(isGpsOnly),
+        autoClosed: false,
         maxRpm: 0,
         maxSpeed: 0,
         maxCoolant: 0,
@@ -3375,10 +3427,11 @@
       if (sess.routeTag) showToast(`🏁 Rota concluída: ${sess.routeTag}`);
     }
 
-    function closeActiveTrip(reason = 'Viagem encerrada') {
+    function closeActiveTrip(reason = 'Viagem encerrada', autoClosed = false) {
       const cur = getCurrentSession();
       if (cur && cur.rows && cur.rows.length > 0) {
         cur.endedAt = new Date().toISOString();
+        cur.autoClosed = Boolean(autoClosed);
         finalizeAndTagTrip(cur);
       }
       appState.currentSessionId = null;
@@ -3505,6 +3558,8 @@
       const now = Date.now();
       const badge = document.getElementById('autoTripStatusBadge');
       const at = appState.autoTrip;
+      const tickGapMs = at.lastTickMs ? (now - at.lastTickMs) : 0;
+      at.lastTickMs = now;
 
       if (engNow && speedKmh > 5) {
         at.stoppedSinceMs = 0;
@@ -3522,11 +3577,12 @@
         }
       } else if (at.active) {
         if (!engNow) {
-          closeActiveTrip('Motor desligado');
+          closeActiveTrip('Motor desligado', true);
         } else if (speedKmh <= 2) {
-          if (!at.stoppedSinceMs) at.stoppedSinceMs = now;
+          // Se o navegador congelou em 2º plano (>15s sem tick), não assume que o carro ficou parado esse tempo todo
+          if (!at.stoppedSinceMs || tickGapMs > 15000) at.stoppedSinceMs = now;
           if (now - at.stoppedSinceMs >= 120000) {
-            closeActiveTrip('Parado > 2 min');
+            closeActiveTrip('Parado > 2 min', true);
           }
         } else {
           at.stoppedSinceMs = 0;
@@ -4060,7 +4116,7 @@
     }
 
     function markDisconnected(msg) {
-      if (appState.currentSessionId) closeActiveTrip('Bluetooth desconectado');
+      if (appState.currentSessionId) closeActiveTrip('Bluetooth desconectado', true);
       appState.liveRunning = false;
       appState.mode = 'DISCONNECTED';
       appState.bleWriteChar = null;
@@ -4282,8 +4338,8 @@
         if (!rRpm) {
           // ECU desligada -> Standby inteligente (Estado 2/4)
           appState.ecuOffCount = (appState.ecuOffCount || 0) + 1;
-          if (appState.ecuOffCount >= 3 && appState.currentSessionId) {
-            closeActiveTrip('Chave desligada');
+          if (appState.ecuOffCount >= 6 && appState.currentSessionId) {
+            closeActiveTrip('Chave desligada', true);
           }
           const atrv = cleanElmText(await sendObdCommand('ATRV', 2000));
           setConnBanner('waiting', `🟡 Estado 2/4: Scanner conectado (Bateria: ${atrv}) • Carro desligado (aguardando girar a chave...)`);
@@ -4633,6 +4689,38 @@
       if (wasLive) startLiveMonitoring();
     }
 
+    function recordGpsOnlyPoint(force = false) {
+      if (!appState.gpsOnlyRunning || !appState.gps?.lat) return;
+      const cur = getCurrentSession();
+      if (!cur) return;
+      const nowMs = Date.now();
+      const lastRow = cur.rows[cur.rows.length - 1];
+      if (!force && lastRow) {
+        const elapsedMs = nowMs - new Date(lastRow.ts).getTime();
+        const movedM = (lastRow.lat && lastRow.lon)
+          ? haversineMeters(+lastRow.lat, +lastRow.lon, +appState.gps.lat, +appState.gps.lon)
+          : 999;
+        if (elapsedMs < 1500 && movedM < 3) return;
+      }
+      const spd = appState.gps.spd || 0;
+      cur.endedAt = new Date(nowMs).toISOString();
+      cur.rows.push({
+        ts: cur.endedAt, rpm: 0, speed: spd, fuelLh: 0, fuelKml: 0,
+        lat: appState.gps.lat, lon: appState.gps.lon, gpsSpeedKmh: spd
+      });
+      document.getElementById('mSpeed').textContent = Math.round(spd);
+      document.getElementById('mGpsSpeed').textContent = `GPS: ${spd} km/h`;
+      document.getElementById('mSamples').textContent = `${cur.rows.length} pts`;
+      const sum = summarizeSession(cur);
+      const strip = document.getElementById('cockpitLiveTripStrip');
+      if (strip) strip.textContent = `Só GPS: ${sum.distKm.toFixed(2)} km • ${sum.totalMin.toFixed(0)} min • ${sum.stops} paradas`;
+      if (cur.rows.length % 3 === 0 || (nowMs - (appState.lastGpsSaveMs || 0)) >= 10000) {
+        appState.lastGpsSaveMs = nowMs;
+        saveSessions();
+      }
+      if (appState.hudOpen) renderHudMap();
+    }
+
     function startGpsAlwaysOn() {
       if (!('geolocation' in navigator)) {
         document.getElementById('gpsBadge').textContent = '📍 GPS N/D';
@@ -4657,14 +4745,15 @@
           appState.gps = { lat: lat.toFixed(6), lon: lon.toFixed(6), spd };
           document.getElementById('gpsBadge').textContent = `📍 GPS OK`;
           document.getElementById('gpsBadge').className = 'px-2 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-[10px] text-emerald-300';
-          if (appState.hudOpen) renderHudMap();
+          if (appState.gpsOnlyRunning) recordGpsOnlyPoint(false);
+          else if (appState.hudOpen) renderHudMap();
         },
         () => { document.getElementById('gpsBadge').textContent = '📍 Sem GPS'; },
-        { enableHighAccuracy: true, maximumAge: 2000 }
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
       );
     }
 
-    const APP_VERSION = '2.4.0';
+    const APP_VERSION = '2.4.1';
     const LOCAL_SCHEMA_VERSION = 2;
     let swRegistrationRef = null;
 
@@ -4677,6 +4766,7 @@
       if (!box) return;
 
       const fallback = [
+        { ver: 'v2.4.1', items: ['Correção de distância em 2º plano usando Haversine e tempo real quando há gaps > 15s', 'Gravação direta no watchPosition no modo Só GPS + persistência ao sair da tela', 'Retomada automática de sessão (até 5 min) para evitar corridas picotadas e detecção de pausa por apps de música'] },
         { ver: 'v2.4.0', items: ['Edição do último posto (e histórico) com botão Salvar e sugestões de postos', 'Botão ℹ️ com explicação completa da fórmula estequiométrica e PIDs OBD-II (0106/0134/0144/0105)', 'Limpeza automática da análise ao reabastecer + carência de 3 viagens válidas (≥ 0,30 km) para evitar resíduo do tanque anterior', 'Correção de horário ao registrar abastecimento no dia atual'] },
         { ver: 'v2.3.0', items: ['Compatibilidade iPhone (iOS): ícones Apple, safe-area (Notch/Home), anti-zoom em campos e guia de instalação no Safari', 'Correção de erro no iPhone ao limpar pareamento e avisos claros para Modo Só GPS ou navegador Bluefy (BLE)', 'Exportação CSV/JSON compatível com PWA iOS e destravamento de alertas por voz no Safari'] },
         { ver: 'v2.0.0', items: ['Botão do Mapa HUD ampliado ao lado de Só GPS', 'Nova aba Sobre com versão e melhorias', 'Medidor de Economia no lugar da Água no HUD do mapa (mantendo alerta térmico)'] },
@@ -4815,30 +4905,14 @@
         } else {
           if (appState.liveRunning) return showToast('Já está conectado ao scanner OBD-II!');
           appState.gpsOnlyRunning = true;
-          const sess = startNewSession('Modo Só GPS');
-          sess.isGpsOnly = true;
+          startNewSession('Modo Só GPS', '', '', true);
           document.getElementById('btnEndTripNow')?.classList.remove('hidden');
           const b = document.getElementById('btnGpsOnlyMode');
           if (b) { b.textContent = '⏹️ Parar GPS'; b.className = 'px-2.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold'; }
           showToast('📍 Modo Só GPS iniciado! Abra o Mapa HUD quando quiser.');
+          recordGpsOnlyPoint(true);
           appState.gpsOnlyTimer = setInterval(() => {
-            if (!appState.gpsOnlyRunning || !appState.gps?.lat) return;
-            const cur = getCurrentSession();
-            if (!cur) return;
-            const spd = appState.gps.spd || 0;
-            cur.endedAt = new Date().toISOString();
-            cur.rows.push({
-              ts: cur.endedAt, rpm: 0, speed: spd, fuelLh: 0, fuelKml: 0,
-              lat: appState.gps.lat, lon: appState.gps.lon, gpsSpeedKmh: spd
-            });
-            document.getElementById('mSpeed').textContent = Math.round(spd);
-            document.getElementById('mGpsSpeed').textContent = `GPS: ${spd} km/h`;
-            document.getElementById('mSamples').textContent = `${cur.rows.length} pts`;
-            const sum = summarizeSession(cur);
-            const strip = document.getElementById('cockpitLiveTripStrip');
-            if (strip) strip.textContent = `Só GPS: ${sum.distKm.toFixed(2)} km • ${sum.totalMin.toFixed(0)} min • ${sum.stops} paradas`;
-            if (cur.rows.length % 3 === 0) saveSessions();
-            if (appState.hudOpen) renderHudMap();
+            recordGpsOnlyPoint(false);
           }, 2000);
         }
       });

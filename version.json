@@ -1,9 +1,9 @@
 {
-  "version": "2.4.0",
+  "version": "2.4.1",
   "minCompatibleVersion": "1.0.0",
   "schemaVersion": 2,
   "minCompatibleSchema": 1,
   "requiresReinstall": false,
   "downloadUrl": "https://wagnerglorenz.github.io/OpenOBD-Pulse/",
-  "notes": "Edição do último posto com Salvar, botão ℹ️ explicando o cálculo de combustível, limpeza ao reabastecer e carência de 3 viagens válidas."
+  "notes": "Correção de distância em 2º plano (Haversine), gravação direta no watchPosition, retomada de sessão contra picotamento e aviso de pausa por áudio."
 }
