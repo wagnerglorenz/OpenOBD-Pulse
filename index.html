@@ -195,6 +195,34 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
+            <label for="editStationBrandSelect" class="text-[10px] text-slate-300 uppercase font-bold block">Bandeira (opc.)</label>
+            <select id="editStationBrandSelect" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold outline-none focus:border-cyan-400">
+              <option value="">Bandeira (opc.)</option>
+              <option value="Shell">Shell</option>
+              <option value="Ipiranga">Ipiranga</option>
+              <option value="Petrobras / BR">Petrobras / BR</option>
+              <option value="Raízen">Raízen</option>
+              <option value="Alesat">Alesat</option>
+              <option value="Bandeira Branca">Bandeira Branca</option>
+              <option value="Outra">Outra</option>
+            </select>
+          </div>
+          <div>
+            <label for="editStationNeighborhoodInput" class="text-[10px] text-slate-300 uppercase font-bold block">Bairro / Cidade (opc.)</label>
+            <input id="editStationNeighborhoodInput" type="text" placeholder="Bairro / Cidade (opcional)" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold outline-none focus:border-cyan-400" />
+          </div>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 space-y-2">
+          <input type="hidden" id="editRefuelLatInput" value="" />
+          <input type="hidden" id="editRefuelLonInput" value="" />
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btnEditUseCurrentGps" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 font-bold text-[11px]">📍 Usar GPS Atual</button>
+            <button id="btnEditPullTripGps" type="button" class="px-2.5 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-300 border border-cyan-500/40 font-bold text-[11px]">🧭 Puxar GPS da Viagem</button>
+          </div>
+          <span id="editRefuelGpsStatus" class="text-[10px] text-slate-400 block">Sem localização marcada (opcional, privado no aparelho).</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
             <label for="editRefuelOdoInput" class="text-[10px] text-amber-300 uppercase font-bold block">Odômetro (km)</label>
             <input id="editRefuelOdoInput" type="number" step="1" placeholder="Ex: 142500" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold mono outline-none focus:border-amber-400" />
           </div>
@@ -1077,6 +1105,34 @@
           </div>
         </div>
 
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs items-center">
+          <div class="bg-slate-950 border border-slate-700 rounded-xl p-2.5">
+            <label for="refuelBrandSelect" class="text-[10px] text-slate-400 uppercase font-bold block">Bandeira (opc.)</label>
+            <select id="refuelBrandSelect" class="w-full mt-1 bg-slate-950 text-white text-sm font-bold outline-none">
+              <option value="">Bandeira (opc.)</option>
+              <option value="Shell">Shell</option>
+              <option value="Ipiranga">Ipiranga</option>
+              <option value="Petrobras / BR">Petrobras / BR</option>
+              <option value="Raízen">Raízen</option>
+              <option value="Alesat">Alesat</option>
+              <option value="Bandeira Branca">Bandeira Branca</option>
+              <option value="Outra">Outra</option>
+            </select>
+          </div>
+          <div class="bg-slate-950 border border-slate-700 rounded-xl p-2.5">
+            <label for="refuelNeighborhoodInput" class="text-[10px] text-slate-400 uppercase font-bold block">Bairro / Cidade (opc.)</label>
+            <input id="refuelNeighborhoodInput" type="text" placeholder="Bairro / Cidade (opcional)" class="w-full mt-1 bg-transparent text-white text-sm font-bold outline-none" />
+          </div>
+          <div class="bg-slate-950 border border-slate-700 rounded-xl p-2.5 space-y-1">
+            <input type="hidden" id="refuelLatInput" value="" />
+            <input type="hidden" id="refuelLonInput" value="" />
+            <button id="btnCaptureStationGps" type="button" class="w-full px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 font-bold text-xs">
+              📍 Marcar GPS do Posto
+            </button>
+            <span id="refuelGpsStatus" class="text-[10px] text-slate-400 block">Opcional (salvo só no aparelho)</span>
+          </div>
+        </div>
+
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
           <div class="bg-slate-950 border border-slate-700 rounded-xl p-2.5">
             <label for="refuelPreBarsSelect" class="text-[10px] text-amber-300 uppercase font-bold block">Riscos Antes</label>
@@ -1127,6 +1183,21 @@
       <!-- SUB-ABA 3: RANKING DE POSTOS & HISTÓRICO DE LEVAS -->
       <div id="refuelSubHistory" class="hidden space-y-3">
         <div id="refuelSummaryGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs mono"></div>
+
+        <section id="stationsMapSection" class="card p-3.5 space-y-2 border-cyan-500/30">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-bold text-cyan-300">🗺️ Mapa dos Meus Postos (Local &amp; Privado)</h3>
+            <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+              <span class="obd-pill obd-pill--emerald">🏅 Confiável</span>
+              <span class="obd-pill obd-pill--amber">⚠️ Observação</span>
+              <span class="obd-pill obd-pill--rose">🚫 Evitar</span>
+            </div>
+          </div>
+          <div id="stationsMapContainer" class="h-64 w-full rounded-xl border border-slate-800 overflow-hidden z-0"></div>
+          <div id="stationsMapEmptyHint" class="text-[11px] text-slate-400">
+            Marque o GPS ao abastecer (ou edite um abastecimento para puxar o GPS da viagem) para exibir seus postos aqui. Nenhum dado de localização sai do celular.
+          </div>
+        </section>
 
         <div class="card p-3.5 space-y-2 border-amber-500/30">
           <div class="text-xs font-bold text-amber-300">🏆 Classificador do Posto &amp; Variação da Mistura entre Abastecimentos</div>
@@ -1243,7 +1314,7 @@
           <div id="terminalOutput" class="mt-2 h-32 overflow-y-auto mono text-[10px] space-y-1 text-slate-300"></div>
           <div class="mt-2 pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <button id="btnCheckUpdateManual" type="button" class="px-2.5 py-1.5 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/40 text-[11px] font-semibold">
-              🔄 Verificar Atualização (<span id="appVersionBadge">v3.0.0</span>)
+              🔄 Verificar Atualização (<span id="appVersionBadge">v3.1.0</span>)
             </button>
             <button id="btnResetVehicles" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 text-[11px] font-semibold">
               🔄 Resetar veículos e configuração inicial
@@ -1261,7 +1332,7 @@
             <img src="./icon.svg" class="w-11 h-11 rounded-xl border border-slate-700" alt="OpenOBD Pulse" />
             <div>
               <h2 class="text-base font-black text-white">OPEN<span class="text-cyan-400">OBD</span> <span class="text-emerald-400">PULSE</span></h2>
-              <p class="text-xs text-emerald-300 font-bold">Versão instalada: <span id="aboutAppVersion">v3.0.0</span></p>
+              <p class="text-xs text-emerald-300 font-bold">Versão instalada: <span id="aboutAppVersion">v3.1.0</span></p>
             </div>
           </div>
           <button id="btnCheckUpdateAbout" type="button" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs">
@@ -1381,6 +1452,7 @@
 
   <script src="./src/fuel-engine-v3.js"></script>
   <script src="./src/health-engine.js"></script>
+  <script src="./src/station-intelligence.js"></script>
   <script>
     const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const IS_STANDALONE = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
@@ -1469,6 +1541,10 @@
       minCrankVolt: 99,
       leafletMap: null,
       leafletLayer: null,
+      stationsMap: null,
+      stationsMarkersLayer: null,
+      stationMarkerByKey: {},
+      lastStationProfiles: [],
       hudMap: null,
       hudLayer: null,
       hudCarMarker: null,
@@ -2810,6 +2886,22 @@
       document.getElementById('editRefuelIdInput').value = rec.id;
       document.getElementById('editStationNameInput').value = rec.stationName || 'Meu Posto Padrão';
       document.getElementById('editStationFuelTypeSelect').value = rec.fuelType || 'Gasolina Comum';
+      const brandEl = document.getElementById('editStationBrandSelect');
+      if (brandEl) brandEl.value = rec.brand || '';
+      const hoodEl = document.getElementById('editStationNeighborhoodInput');
+      if (hoodEl) hoodEl.value = rec.neighborhood || '';
+      const eLatEl = document.getElementById('editRefuelLatInput');
+      const eLonEl = document.getElementById('editRefuelLonInput');
+      const eGpsSt = document.getElementById('editRefuelGpsStatus');
+      const hasRecGps = typeof rec.stationLat === 'number' && !isNaN(rec.stationLat) && typeof rec.stationLon === 'number' && !isNaN(rec.stationLon);
+      if (eLatEl) eLatEl.value = hasRecGps ? String(rec.stationLat) : '';
+      if (eLonEl) eLonEl.value = hasRecGps ? String(rec.stationLon) : '';
+      if (eGpsSt) {
+        eGpsSt.textContent = hasRecGps
+          ? '✅ Local do posto marcado (privado no aparelho)'
+          : 'Sem localização marcada (opcional, privado no aparelho).';
+        eGpsSt.className = hasRecGps ? 'text-[10px] text-emerald-300 font-semibold block' : 'text-[10px] text-slate-400 block';
+      }
       const odoEl = document.getElementById('editRefuelOdoInput');
       if (odoEl) odoEl.value = (rec.odoKm || 0) > 0 ? Math.round(rec.odoKm) : '';
       const dtEl = document.getElementById('editRefuelDateTimeInput');
@@ -2849,6 +2941,10 @@
 
       const newStation = (document.getElementById('editStationNameInput')?.value || '').trim() || 'Meu Posto Padrão';
       const newFuelType = document.getElementById('editStationFuelTypeSelect')?.value || rec.fuelType || 'Gasolina Comum';
+      const newBrand = (document.getElementById('editStationBrandSelect')?.value || '').trim();
+      const newNeighborhood = (document.getElementById('editStationNeighborhoodInput')?.value || '').trim();
+      const editLatRaw = parseFloat(document.getElementById('editRefuelLatInput')?.value || '');
+      const editLonRaw = parseFloat(document.getElementById('editRefuelLonInput')?.value || '');
       const odoRaw = parseFloat(document.getElementById('editRefuelOdoInput')?.value || '');
       const dtVal = document.getElementById('editRefuelDateTimeInput')?.value || '';
       let liters = parseFloat(document.getElementById('editRefuelLitersInput')?.value || '');
@@ -2867,6 +2963,15 @@
 
       rec.stationName = newStation;
       rec.fuelType = newFuelType;
+      rec.brand = newBrand;
+      rec.neighborhood = newNeighborhood;
+      if (Number.isFinite(editLatRaw) && Number.isFinite(editLonRaw)) {
+        rec.stationLat = editLatRaw;
+        rec.stationLon = editLonRaw;
+      } else {
+        delete rec.stationLat;
+        delete rec.stationLon;
+      }
       rec.odoKm = (!isNaN(odoRaw) && odoRaw >= 0) ? Math.round(odoRaw) : 0;
       if (dtVal) {
         const parsed = new Date(dtVal);
@@ -3063,10 +3168,137 @@
       showToast(`Mistura analisada: ${mix.gasPct}% Gasolina / ${mix.ethanolPct}% Álcool`);
     };
 
+    function escPopupHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderStationsMap(profiles = []) {
+      const container = document.getElementById('stationsMapContainer');
+      const hint = document.getElementById('stationsMapEmptyHint');
+      if (!container || !window.L) return;
+
+      const withCoords = (Array.isArray(profiles) ? profiles : [])
+        .filter((p) => typeof p.lat === 'number' && Number.isFinite(p.lat) && typeof p.lon === 'number' && Number.isFinite(p.lon));
+
+      if (hint) {
+        hint.textContent = withCoords.length
+          ? `${withCoords.length} posto(s) exibido(s) localmente no mapa. Nenhum dado de GPS sai do aparelho.`
+          : 'Marque o GPS ao abastecer (ou edite um abastecimento para puxar o GPS da viagem) para exibir seus postos aqui. Nenhum dado de localização sai do celular.';
+      }
+
+      if (!appState.stationsMap) {
+        appState.stationsMap = L.map('stationsMapContainer').setView([-29.6868, -53.8149], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '© OpenStreetMap'
+        }).addTo(appState.stationsMap);
+        appState.stationsMarkersLayer = L.layerGroup().addTo(appState.stationsMap);
+      }
+
+      appState.stationsMarkersLayer.clearLayers();
+      appState.stationMarkerByKey = {};
+
+      if (!withCoords.length) {
+        setTimeout(() => appState.stationsMap?.invalidateSize(), 150);
+        return;
+      }
+
+      const bounds = [];
+      for (const p of withCoords) {
+        const marker = L.circleMarker([p.lat, p.lon], {
+          radius: 10,
+          fillColor: p.reputationColor || '#06b6d4',
+          color: '#0b0f17',
+          weight: 2,
+          fillOpacity: 0.92
+        });
+        const ethTxt = typeof p.avgIsolatedEthanol === 'number'
+          ? `E${p.avgIsolatedEthanol} (isolado)`
+          : (typeof p.avgTankEthanol === 'number' ? `E${p.avgTankEthanol} (tanque)` : '--');
+        const costTxt = typeof p.realCostPerKm === 'number' ? `R$ ${p.realCostPerKm.toFixed(2).replace('.', ',')}/km` : 'N/D';
+        const kmlTxt = typeof p.avgObdKml === 'number' ? `${p.avgObdKml.toFixed(2)} km/L` : 'N/D';
+        const meta = [p.brand, p.neighborhood].filter(Boolean).map(escPopupHtml).join(' • ');
+        const safeRefId = p.latestRef?.id ? escPopupHtml(String(p.latestRef.id)) : '';
+        const popupHtml = `
+          <div style="min-width:190px;font-family:system-ui,-apple-system,sans-serif;font-size:12px;line-height:1.35;color:#0f172a;">
+            <div style="font-weight:800;font-size:13px;">${escPopupHtml(p.name)}</div>
+            ${meta ? `<div style="color:#475569;font-size:11px;">${meta}</div>` : ''}
+            <div style="margin-top:4px;font-weight:700;">${escPopupHtml(p.reputation)} • ${escPopupHtml(p.trend)}</div>
+            <div style="margin-top:4px;font-family:ui-monospace,monospace;font-size:11px;">
+              Álcool: <b>${ethTxt}</b><br/>
+              Consumo OBD: <b>${kmlTxt}</b><br/>
+              Custo real: <b>${costTxt}</b>
+            </div>
+            ${safeRefId ? `<button type="button" onclick="shareStationCardPng('${safeRefId}')" style="margin-top:6px;padding:4px 8px;border-radius:6px;border:none;background:#0891b2;color:#fff;font-weight:700;font-size:11px;cursor:pointer;">🖼️ Cartão PNG</button>` : ''}
+          </div>
+        `;
+        marker.bindPopup(popupHtml);
+        marker.addTo(appState.stationsMarkersLayer);
+        appState.stationMarkerByKey[p.key] = marker;
+        bounds.push([p.lat, p.lon]);
+      }
+
+      setTimeout(() => {
+        if (!appState.stationsMap) return;
+        appState.stationsMap.invalidateSize();
+        if (bounds.length === 1) appState.stationsMap.setView(bounds[0], 14);
+        else appState.stationsMap.fitBounds(bounds, { padding: [26, 26], maxZoom: 15 });
+      }, 150);
+    }
+
+    window.focusStationOnMap = (key) => {
+      const profiles = appState.lastStationProfiles || [];
+      const p = profiles.find((x) => x.key === key);
+      if (!p || typeof p.lat !== 'number' || typeof p.lon !== 'number') {
+        return showToast('Este posto ainda não possui localização marcada.');
+      }
+      switchTabDirect('tab-refuel');
+      switchRefuelSubTab('history');
+      document.getElementById('stationsMapSection')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => {
+        if (!appState.stationsMap) renderStationsMap(profiles);
+        appState.stationsMap?.invalidateSize();
+        appState.stationsMap?.setView([p.lat, p.lon], 15, { animate: true });
+        appState.stationMarkerByKey?.[p.key]?.openPopup();
+      }, 180);
+    };
+
+    window.shareStationCardPng = async (refId) => {
+      const vehRefs = getVehicleRefuels();
+      const rec = refId ? appState.refuels.find((x) => x.id === refId) : vehRefs[0];
+      if (!rec) return showToast('Nenhum abastecimento encontrado para gerar o cartão PNG.');
+      if (!window.OpenObdStations?.renderStationReportCardPng) {
+        return showToast('Módulo de cartão PNG indisponível.');
+      }
+      try {
+        const key = window.OpenObdStations.normalizeStationKey(rec.stationName, rec.neighborhood);
+        const profile = (appState.lastStationProfiles || []).find((x) => x.key === key) || null;
+        const blob = await window.OpenObdStations.renderStationReportCardPng(rec, profile, getActiveVehicle());
+        const safeName = key || 'posto';
+        const fileName = `openobd_laudo_${safeName}.png`;
+        await exportOrDownloadFile(blob, fileName, 'Laudo OpenOBD Pulse', `Laudo de combustível: ${rec.stationName || 'Posto'}`);
+      } catch (e) {
+        addLog('ERR', 'PNG laudo: ' + (e?.message || e));
+        showToast('Não foi possível gerar o cartão PNG neste dispositivo.');
+      }
+    };
+
     function renderStationClassifier() {
       const box = document.getElementById('stationClassifierBox');
       if (!box) return;
       const vehRefs = getVehicleRefuels();
+      if (window.OpenObdStations?.aggregateStationProfiles && window.OpenObdStations?.renderStationRankingHtml) {
+        const profiles = window.OpenObdStations.aggregateStationProfiles(vehRefs);
+        appState.lastStationProfiles = profiles;
+        box.innerHTML = window.OpenObdStations.renderStationRankingHtml(profiles);
+        renderStationsMap(profiles);
+        return;
+      }
       if (!vehRefs.length) {
         box.innerHTML = '<div class="text-slate-400">Registre seus abastecimentos com o nome do posto para o app classificar a qualidade e mostrar se a mistura de gasolina/álcool está mudando entre um abastecimento e outro.</div>';
         return;
@@ -3177,6 +3409,9 @@
             ? 'py-2 rounded-lg font-bold bg-amber-500 text-slate-950'
             : 'py-2 rounded-lg font-semibold text-slate-400 hover:text-white';
         }
+      }
+      if (sub === 'history') {
+        setTimeout(() => appState.stationsMap?.invalidateSize(), 150);
       }
     };
 
@@ -3862,6 +4097,19 @@
       localStorage.setItem('civic2007_fuel_price', pricePerLiter.toFixed(2));
       const stationName = (document.getElementById('refuelStationInput')?.value || 'Meu Posto Padrão').trim() || 'Meu Posto Padrão';
       const fuelType = document.getElementById('refuelFuelTypeSelect')?.value || 'Gasolina Comum';
+      const brand = (document.getElementById('refuelBrandSelect')?.value || '').trim();
+      const neighborhood = (document.getElementById('refuelNeighborhoodInput')?.value || '').trim();
+      let stationLat = parseFloat(document.getElementById('refuelLatInput')?.value || '');
+      let stationLon = parseFloat(document.getElementById('refuelLonInput')?.value || '');
+      const isTodayRefuel = !dateVal || dateVal === todayIso;
+      if ((!Number.isFinite(stationLat) || !Number.isFinite(stationLon)) && isTodayRefuel && appState.gps?.lat && appState.gps?.lon) {
+        const autoLat = parseFloat(appState.gps.lat);
+        const autoLon = parseFloat(appState.gps.lon);
+        if (Number.isFinite(autoLat) && Number.isFinite(autoLon)) {
+          stationLat = autoLat;
+          stationLon = autoLon;
+        }
+      }
       localStorage.setItem('civic2007_last_station', stationName);
       localStorage.setItem('civic2007_last_fuel_type', fuelType);
 
@@ -3871,6 +4119,8 @@
         ts: now.toISOString(),
         label: now.toLocaleString('pt-BR'),
         stationName,
+        brand,
+        neighborhood,
         fuelType,
         odoKm,
         deltaKm,
@@ -3885,6 +4135,10 @@
         obdKml,
         ecu0131Km: appState.lastEcu0131Km
       };
+      if (Number.isFinite(stationLat) && Number.isFinite(stationLon)) {
+        rec.stationLat = stationLat;
+        rec.stationLon = stationLon;
+      }
 
       appState.refuels.unshift(rec);
       appState.refuels.sort((a, b) => new Date(b.ts) - new Date(a.ts));
@@ -3894,6 +4148,15 @@
 
       litersInput.value = '';
       totalInput.value = '';
+      const rLatEl = document.getElementById('refuelLatInput');
+      const rLonEl = document.getElementById('refuelLonInput');
+      const rGpsSt = document.getElementById('refuelGpsStatus');
+      if (rLatEl) rLatEl.value = '';
+      if (rLonEl) rLonEl.value = '';
+      if (rGpsSt) {
+        rGpsSt.textContent = 'Opcional (salvo só no aparelho)';
+        rGpsSt.className = 'text-[10px] text-slate-400 block';
+      }
       document.getElementById('odoPromptBox').classList.add('hidden');
       const statusEl = document.getElementById('odoSourceStatus');
       if (statusEl) {
@@ -3964,6 +4227,7 @@
       if (activeBtn) activeBtn.className = 'nav-tab-btn py-2.5 text-[10px] sm:text-[11px] font-bold text-cyan-400 border-t-2 border-cyan-400';
       if (targetId === 'tab-map') renderLeafletRoute();
       if (targetId === 'tab-electric') renderEngineHealthCard();
+      if (targetId === 'tab-refuel') setTimeout(() => appState.stationsMap?.invalidateSize(), 150);
       if (targetId === 'tab-about' && typeof renderAboutChangelog === 'function') renderAboutChangelog();
     }
 
@@ -5859,7 +6123,7 @@
       );
     }
 
-    const APP_VERSION = '3.0.0';
+    const APP_VERSION = '3.1.0';
     const LOCAL_SCHEMA_VERSION = 2;
     let swRegistrationRef = null;
 
@@ -5872,6 +6136,7 @@
       if (!box) return;
 
       const fallback = [
+        { ver: 'v3.1.0', items: ['Mapa local e privado dos postos avaliados (Leaflet) com cores por reputação e popup informativo', 'Bandeira, bairro e captura de GPS do posto (atual ou da viagem mais próxima) no registro e edição', 'Reputação automática (Confiável / Sob Observação / Evitar), tendência, custo real R$/km e preço equiv. E27', 'Cartão PNG compartilhável (1080×1080) do laudo do posto sem nenhum dado de localização/GPS'] },
         { ver: 'v3.0.0', items: ['Onda 1: Super-Motor Universal de Combustível (STFT+LTFT PID 0107, Sensor Flex PID 0152, Etanol/Gasolina, Calculadora Flex, gráfico SVG e Laudo sem GPS)', 'Onda 2: APK Android Universal com Bluetooth Classic SPP + BLE GATT nativos e ícones/splash transparentes', 'Onda 3: Design System modular, Onboarding 3 passos e Painel Saúde do Motor (0–100)'] },
         { ver: 'v2.6.3', items: ['Selo passivo "2º Plano Nativo: Automático" no APK Android (sem conflito com música)', 'Detecção mais rápida de chave desligada e separação correta de viagens após desligar o carro (janela de 45s vs 3 min p/ Bluetooth)'] },
         { ver: 'v2.6.2', items: ['Ícone oficial do OpenOBD Pulse no Android (ícone adaptativo com fundo #0B0F17) e splash screen escura em todas as resoluções'] },
@@ -6662,6 +6927,82 @@
       document.getElementById('editRefuelLitersInput')?.addEventListener('input', () => syncEditRefuelTotals('LITERS'));
       document.getElementById('editRefuelPriceInput')?.addEventListener('input', () => syncEditRefuelTotals('PRICE'));
       document.getElementById('editRefuelTotalInput')?.addEventListener('input', () => syncEditRefuelTotals('TOTAL'));
+
+      const captureGpsIntoFields = (latId, lonId, statusId) => {
+        const latEl = document.getElementById(latId);
+        const lonEl = document.getElementById(lonId);
+        const stEl = document.getElementById(statusId);
+        const applyCoord = (latNum, lonNum) => {
+          if (!Number.isFinite(latNum) || !Number.isFinite(lonNum)) return;
+          if (latEl) latEl.value = String(latNum);
+          if (lonEl) lonEl.value = String(lonNum);
+          if (stEl) {
+            stEl.textContent = '✅ Local do posto marcado (privado no aparelho)';
+            stEl.className = 'text-[10px] text-emerald-300 font-semibold block';
+          }
+          showToast('📍 Local do posto marcado (privado no aparelho).');
+        };
+        if (appState.gps?.lat && appState.gps?.lon) {
+          applyCoord(parseFloat(appState.gps.lat), parseFloat(appState.gps.lon));
+          return;
+        }
+        if (!('geolocation' in navigator)) {
+          return showToast('GPS indisponível neste dispositivo.');
+        }
+        if (stEl) stEl.textContent = '⏳ Obtendo posição GPS...';
+        navigator.geolocation.getCurrentPosition(
+          (pos) => applyCoord(pos.coords.latitude, pos.coords.longitude),
+          () => {
+            if (stEl) stEl.textContent = '⚠️ Não foi possível obter o GPS agora.';
+            showToast('Não foi possível obter a localização atual.');
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+        );
+      };
+
+      document.getElementById('btnCaptureStationGps')?.addEventListener('click', () => {
+        captureGpsIntoFields('refuelLatInput', 'refuelLonInput', 'refuelGpsStatus');
+      });
+      document.getElementById('btnEditUseCurrentGps')?.addEventListener('click', () => {
+        captureGpsIntoFields('editRefuelLatInput', 'editRefuelLonInput', 'editRefuelGpsStatus');
+      });
+      document.getElementById('btnEditPullTripGps')?.addEventListener('click', () => {
+        const refId = document.getElementById('editRefuelIdInput')?.value;
+        const rec = appState.refuels.find((x) => x.id === refId);
+        const dtVal = document.getElementById('editRefuelDateTimeInput')?.value || '';
+        const refMs = dtVal ? new Date(dtVal).getTime() : (rec?.ts ? new Date(rec.ts).getTime() : NaN);
+        if (!Number.isFinite(refMs)) return showToast('Data/hora do abastecimento inválida.');
+        const maxGapMs = 24 * 3600 * 1000;
+        let bestSess = null, bestDiff = maxGapMs + 1;
+        for (const s of getVehicleSessions()) {
+          const pts = (s.rows || []).filter((r) => r.lat && r.lon && Number.isFinite(parseFloat(r.lat)) && Number.isFinite(parseFloat(r.lon)));
+          if (!pts.length) continue;
+          const sMs = new Date(s.startedAt).getTime();
+          const diff = Math.abs(sMs - refMs);
+          if (diff <= maxGapMs && diff < bestDiff) {
+            bestDiff = diff;
+            bestSess = { s, pts };
+          }
+        }
+        if (!bestSess) return showToast('Nenhuma viagem com GPS encontrada dentro de ±24h deste abastecimento.');
+        let nearestPt = bestSess.pts[0], ptDiff = Infinity;
+        for (const pt of bestSess.pts) {
+          const t = pt.ts ? new Date(pt.ts).getTime() : NaN;
+          if (!Number.isFinite(t)) continue;
+          const d = Math.abs(t - refMs);
+          if (d < ptDiff) { ptDiff = d; nearestPt = pt; }
+        }
+        const latNum = parseFloat(nearestPt.lat);
+        const lonNum = parseFloat(nearestPt.lon);
+        document.getElementById('editRefuelLatInput').value = String(latNum);
+        document.getElementById('editRefuelLonInput').value = String(lonNum);
+        const stEl = document.getElementById('editRefuelGpsStatus');
+        if (stEl) {
+          stEl.textContent = '✅ Local do posto marcado pela viagem mais próxima (privado no aparelho)';
+          stEl.className = 'text-[10px] text-emerald-300 font-semibold block';
+        }
+        showToast('🧭 GPS puxado da viagem mais próxima (salvo só no aparelho).');
+      });
       if (IS_IOS && !IS_STANDALONE && installBtn) {
         installBtn.classList.remove('hidden');
         installBtn.title = 'Instalar no iPhone';

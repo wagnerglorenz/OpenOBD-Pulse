@@ -4,6 +4,16 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v3.1.0] - 2026-12-28
+### Adicionado & Melhorado
+- **Inteligência de Postos (`src/station-intelligence.js`, `index.html`)**: Normalização de chave por posto/bairro (`normalizeStationKey`), reputação (`🏅 Confiável`, `⚠️ Sob Observação`, `🚫 Evitar`), tendência entre levas, custo real (`R$/km`), preço equivalente E27 e economia mensal estimada (`1.000 km/mês`).
+- **Bandeira, Bairro & GPS Local Privado do Posto (`index.html`)**: Novos campos no cadastro e na edição de abastecimentos (`#refuelBrandSelect`, `#refuelNeighborhoodInput`, `#btnCaptureStationGps`, `#btnEditUseCurrentGps`, `#btnEditPullTripGps`) com captura automática ao salvar no dia atual quando o GPS estiver ativo — dados mantidos exclusivamente no aparelho.
+- **Mapa Local de Postos Avaliados (`#stationsMapSection`)**: Mapa Leaflet colorido pela reputação do posto com popups informativos, foco em 1 toque (`focusStationOnMap`) e `invalidateSize()` compatível com Android APK WebView e iPhone Safari.
+- **Cartão PNG Compartilhável (1080×1080, Zero GPS)**: Botão **`🖼️ Cartão PNG`** (`shareStationCardPng`) gerando laudo visual via Canvas e compartilhando via Web Share (fallback download) sem nenhuma coordenada geográfica.
+- **Service Worker (`sw.js`)**: Cache atualizado para `openobd-pulse-v23` incluindo `./src/station-intelligence.js`.
+
+---
+
 ## [v3.0.0] - 2026-12-28
 ### Onda 1 — Super-Motor Universal de Combustível
 - **Suporte `STFT + LTFT` (`PID 0107`) e Sensor Flex (`PID 0152`) (`src/fuel-engine-v3.js`, `index.html`)**: Polling condicional de `0107` e `0152` no `slowTick`, priorizando leitura direta de etanol (`ECU_0152`) sobre `STFT_LTFT` e `STFT`, com suporte completo a bombas de **Etanol Hidratado** em `#refuelFuelTypeSelect` e `#editStationFuelTypeSelect`.

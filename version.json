@@ -1,9 +1,9 @@
 {
-  "version": "3.0.0",
+  "version": "3.1.0",
   "minCompatibleVersion": "1.0.0",
   "schemaVersion": 2,
   "minCompatibleSchema": 1,
   "requiresReinstall": false,
   "downloadUrl": "https://wagnerglorenz.github.io/OpenOBD-Pulse/",
-  "notes": "OpenOBD Pulse v3.0.0: Super-Motor Universal de Combustível (STFT+LTFT, PID 0152 Flex, Etanol/Gasolina, Calculadora Flex, gráfico SVG e Laudo sem GPS), BLE GATT nativo no Android APK, Design System modular, onboarding em 3 passos e Painel Saúde do Motor (0–100)."
+  "notes": "OpenOBD Pulse v3.1.0: Mapa local e privado dos postos avaliados (Leaflet), pinagem de GPS/bandeira/bairro no registro e edição, reputação e tendência por posto, custo real R$/km + preço equiv. E27 e cartão PNG compartilhável (sem GPS)."
 }
