@@ -1,9 +1,9 @@
 {
-  "version": "3.1.0",
+  "version": "3.1.1",
   "minCompatibleVersion": "1.0.0",
   "schemaVersion": 2,
   "minCompatibleSchema": 1,
   "requiresReinstall": false,
   "downloadUrl": "https://wagnerglorenz.github.io/OpenOBD-Pulse/",
-  "notes": "OpenOBD Pulse v3.1.0: Mapa local e privado dos postos avaliados (Leaflet), pinagem de GPS/bandeira/bairro no registro e edição, reputação e tendência por posto, custo real R$/km + preço equiv. E27 e cartão PNG compartilhável (sem GPS)."
+  "notes": "Avisos claros no iPhone (iOS) para manter o app aberto na tela com Tela Ligada: ON (Apple pausa GPS/OBD com tela apagada ou minimizado, mesmo com música)."
 }

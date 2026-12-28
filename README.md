@@ -20,6 +20,7 @@
   - **Instalação**: Abra no **Safari**, toque em **Compartilhar (⬆️)** e escolha **"Adicionar à Tela de Início"** (protege os dados locais contra limpeza automática do Safari e abre em tela cheia respeitando Notch/Dynamic Island).
   - **Recursos Nativos no Safari**: **Modo `📍 Só GPS`**, **Mapa HUD ao vivo**, **Diário de Posto & Tanque**, **Custos & Manutenção** e exportação via folha de compartilhamento do iOS funcionam normalmente.
   - **Scanner OBD-II no iPhone**: Como o Safari/WebKit não suporta Web Serial nem Web Bluetooth, para ler sensores ao vivo no iPhone utilize um **scanner OBD-II BLE (4.0/5.0)** abrindo o link no navegador gratuito **Bluefy** (App Store). Scanners Bluetooth Classic (SPP) antigos não são compatíveis com iOS.
+  - **Tela Ligada & 2º Plano no iPhone**: Pela política da Apple para navegadores/PWAs (Safari e Bluefy), o iOS pausa o GPS e o Bluetooth quando a tela apaga ou o app vai para segundo plano (mesmo com música tocando). Para gravar sem cortes no iPhone, mantenha o app aberto na tela com **"🔆 Tela Ligada: ON"**.
 
 ---
 

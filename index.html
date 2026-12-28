@@ -113,6 +113,9 @@
       <div class="bg-slate-950 border border-amber-500/30 rounded-xl p-2.5 text-[11px] text-slate-300 leading-relaxed">
         📡 <b>Sobre o Scanner OBD-II no iPhone:</b> O modo <b>📍 Só GPS + Mapa HUD + Posto/Custos</b> funciona direto no Safari. Para conectar um <b>scanner OBD-II BLE (4.0/5.0)</b> ao vivo, abra este mesmo link no navegador gratuito <b>Bluefy</b> (App Store).
       </div>
+      <div class="bg-rose-950/30 border border-amber-500/50 rounded-xl p-2.5 text-[11px] text-amber-100 leading-relaxed">
+        🔆 <b>Importante no iPhone (Tela Ligada &amp; 2º Plano):</b> Pela política da Apple, o iPhone pausa o GPS e o scanner se a <b>tela apagar</b> ou se o app for <b>minimizado</b> (mesmo com música tocando). Para gravar sem cortes no iPhone, mantenha o app aberto na tela com <b>"🔆 Tela Ligada: ON"</b>.
+      </div>
     </div>
   </div>
 
@@ -502,6 +505,11 @@
             </button>
           </div>
           <span id="routeStatusBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">🤖 Rota Automática</span>
+        </div>
+
+        <div id="iosForegroundNotice" class="hidden rounded-xl p-2.5 bg-amber-500/10 border border-amber-500/40 text-[11px] text-amber-100 flex items-start justify-between gap-2 leading-relaxed">
+          <span>🍎 <b>Aviso iPhone (iOS):</b> A Apple pausa GPS/OBD se a tela apagar ou minimizar (mesmo com música). Mantenha o app aberto na tela com <b>🔆 Tela Ligada: ON</b> para não perder pontos.</span>
+          <button id="btnDismissIosNotice" type="button" class="text-amber-300 hover:text-white font-bold px-1.5 py-0.5 shrink-0" title="Ocultar aviso">✕</button>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
@@ -1314,7 +1322,7 @@
           <div id="terminalOutput" class="mt-2 h-32 overflow-y-auto mono text-[10px] space-y-1 text-slate-300"></div>
           <div class="mt-2 pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <button id="btnCheckUpdateManual" type="button" class="px-2.5 py-1.5 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/40 text-[11px] font-semibold">
-              🔄 Verificar Atualização (<span id="appVersionBadge">v3.1.0</span>)
+              🔄 Verificar Atualização (<span id="appVersionBadge">v3.1.1</span>)
             </button>
             <button id="btnResetVehicles" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 text-[11px] font-semibold">
               🔄 Resetar veículos e configuração inicial
@@ -1332,7 +1340,7 @@
             <img src="./icon.svg" class="w-11 h-11 rounded-xl border border-slate-700" alt="OpenOBD Pulse" />
             <div>
               <h2 class="text-base font-black text-white">OPEN<span class="text-cyan-400">OBD</span> <span class="text-emerald-400">PULSE</span></h2>
-              <p class="text-xs text-emerald-300 font-bold">Versão instalada: <span id="aboutAppVersion">v3.1.0</span></p>
+              <p class="text-xs text-emerald-300 font-bold">Versão instalada: <span id="aboutAppVersion">v3.1.1</span></p>
             </div>
           </div>
           <button id="btnCheckUpdateAbout" type="button" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs">
@@ -1622,6 +1630,10 @@
           bBtn.textContent = '🔋 2º Plano Nativo: Automático';
           bBtn.title = 'Ativado automaticamente no app Android sem interferir na música';
           bBtn.className = 'px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 font-semibold';
+        } else if (IS_IOS) {
+          bBtn.textContent = '🍎 iOS: Manter na tela';
+          bBtn.title = 'No iPhone, mantenha o app aberto e Tela Ligada: ON';
+          bBtn.className = 'px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/40 font-semibold';
         } else {
           bBtn.textContent = appState.bgAudioEnabled ? '🔋 2º Plano: ON' : '🔋 2º Plano: OFF';
           bBtn.title = '';
@@ -6123,7 +6135,7 @@
       );
     }
 
-    const APP_VERSION = '3.1.0';
+    const APP_VERSION = '3.1.1';
     const LOCAL_SCHEMA_VERSION = 2;
     let swRegistrationRef = null;
 
@@ -6136,6 +6148,7 @@
       if (!box) return;
 
       const fallback = [
+        { ver: 'v3.1.1', items: ['Aviso claro no iPhone (iOS) sobre tela apagada e minimização (mesmo com música), recomendando manter o app visível com Tela Ligada: ON', 'Pílula informativa "🍎 iOS: Manter na tela" no Cockpit e reforço no modal de instalação iOS'] },
         { ver: 'v3.1.0', items: ['Mapa local e privado dos postos avaliados (Leaflet) com cores por reputação e popup informativo', 'Bandeira, bairro e captura de GPS do posto (atual ou da viagem mais próxima) no registro e edição', 'Reputação automática (Confiável / Sob Observação / Evitar), tendência, custo real R$/km e preço equiv. E27', 'Cartão PNG compartilhável (1080×1080) do laudo do posto sem nenhum dado de localização/GPS'] },
         { ver: 'v3.0.0', items: ['Onda 1: Super-Motor Universal de Combustível (STFT+LTFT PID 0107, Sensor Flex PID 0152, Etanol/Gasolina, Calculadora Flex, gráfico SVG e Laudo sem GPS)', 'Onda 2: APK Android Universal com Bluetooth Classic SPP + BLE GATT nativos e ícones/splash transparentes', 'Onda 3: Design System modular, Onboarding 3 passos e Painel Saúde do Motor (0–100)'] },
         { ver: 'v2.6.3', items: ['Selo passivo "2º Plano Nativo: Automático" no APK Android (sem conflito com música)', 'Detecção mais rápida de chave desligada e separação correta de viagens após desligar o carro (janela de 45s vs 3 min p/ Bluetooth)'] },
@@ -6271,6 +6284,14 @@
       initNativeBgListeners();
       startGpsAlwaysOn();
 
+      if (IS_IOS && localStorage.getItem('openobd_hide_ios_notice') !== '1') {
+        document.getElementById('iosForegroundNotice')?.classList.remove('hidden');
+      }
+      document.getElementById('btnDismissIosNotice')?.addEventListener('click', () => {
+        localStorage.setItem('openobd_hide_ios_notice', '1');
+        document.getElementById('iosForegroundNotice')?.classList.add('hidden');
+      });
+
       document.getElementById('btnGpsOnlyMode')?.addEventListener('click', () => {
         unlockSpeechSynthesis();
         if (appState.gpsOnlyRunning) {
@@ -6388,6 +6409,13 @@
       document.getElementById('btnToggleBgAudio')?.addEventListener('click', () => {
         if (getNativeBg()) {
           showToast('🔋 No APK Android, o 2º plano nativo já funciona automaticamente (sem interferir na música).');
+          return;
+        }
+        if (IS_IOS) {
+          appState.keepScreenOn = true;
+          requestWakeLock();
+          updatePowerButtonsUi();
+          showToast('🍎 No iPhone, o iOS pausa o app com tela apagada ou minimizado (mesmo com música). Deixe "🔆 Tela Ligada: ON" e o app visível na tela.');
           return;
         }
         appState.bgAudioEnabled = !appState.bgAudioEnabled;

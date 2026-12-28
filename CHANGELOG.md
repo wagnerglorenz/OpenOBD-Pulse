@@ -4,6 +4,14 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v3.1.1] - 2026-12-28
+### UX & Compatibilidade iPhone (iOS)
+- **Avisos Claros de Tela Ligada & 2º Plano no iOS (`index.html`, `README.md`)**: Adicionado aviso visível no modal de instalação iPhone (`#iosInstallModal`) e banner dispensável no Cockpit (`#iosForegroundNotice`) alertando que a Apple pausa GPS/OBD quando a tela apaga ou o app é minimizado (mesmo com música tocando), orientando manter o app aberto na tela com **`🔆 Tela Ligada: ON`**.
+- **Pílula Dedicada no iOS (`updatePowerButtonsUi`)**: Em iPhones, `#btnToggleBgAudio` passa a exibir **`🍎 iOS: Manter na tela`** e, ao tocar, ativa `Tela Ligada: ON` com aviso claro (sem usar áudio silencioso).
+- **Service Worker (`sw.js`)**: Cache atualizado para `openobd-pulse-v24`.
+
+---
+
 ## [v3.1.0] - 2026-12-28
 ### Adicionado & Melhorado
 - **Inteligência de Postos (`src/station-intelligence.js`, `index.html`)**: Normalização de chave por posto/bairro (`normalizeStationKey`), reputação (`🏅 Confiável`, `⚠️ Sob Observação`, `🚫 Evitar`), tendência entre levas, custo real (`R$/km`), preço equivalente E27 e economia mensal estimada (`1.000 km/mês`).
