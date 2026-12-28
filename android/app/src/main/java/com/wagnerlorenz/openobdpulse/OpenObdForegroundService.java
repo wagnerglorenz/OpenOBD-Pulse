@@ -466,7 +466,7 @@ public class OpenObdForegroundService extends Service {
 
                 byte[] cccdVal = (notifyChar.getProperties() & BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0
                     ? BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-                    : BluetoothGattDescriptor.ENABLE_INDICATE_VALUE;
+                    : BluetoothGattDescriptor.ENABLE_INDICATION_VALUE;
 
                 boolean writeInitiated;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
