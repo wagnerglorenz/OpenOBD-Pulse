@@ -26,7 +26,7 @@ Documento vivo de memória arquitetural, decisões técnicas, descobertas reais 
 
 ---
 
-## 3. Decisões Arquiteturais (`v2.4.1` → `v2.6.0`)
+## 3. Decisões Arquiteturais (`v2.4.1` → `v3.0.0`)
 
 ### 3.1 Core Web / Telemetria (`v2.5.0`)
 - **Fim da duplicação `"Partida do motor"`:** sessões de partida não abrem mais registro paralelo separado da `"Rota automática (movimento)"`, eliminando a inflação artificial da lista de viagens.
@@ -48,11 +48,17 @@ Documento vivo de memória arquitetural, decisões técnicas, descobertas reais 
 - **Motivo:** no Chrome/PWA, quando há apps de música tocando (Spotify / YouTube Music), o áudio silencioso usado para manter a aba viva perde foco e o Android suspende o GPS/JS em **~60 segundos**.
 - **Arquitetura escolhida:**
   - Empacotamento Capacitor com **`OpenObdForegroundService`** declarado com tipos `location|connectedDevice`.
-  - **Bluetooth Classic SPP nativo (`RFCOMM ELM327`)** — sem depender de Web Serial no Chrome.
+  - **Bluetooth Classic SPP nativo (`RFCOMM ELM327`) + BLE GATT nativo (`BluetoothGatt`, `v3.0.0`):** compatível tanto com scanners Bluetooth Classic quanto BLE 4.0/5.0, com auto-detecção de características (`FFF0`/`FFE0`/`18F0`/`E7810A71…`) e sem depender de Web Serial no Chrome.
   - **GPS nativo** em paralelo, sem conflitar com o foco de áudio de música.
   - **Notificação silenciosa persistente** com botão **`⏹ Parar`** para encerramento imediato pelo usuário.
-  - **`START_NOT_STICKY` + `stopWithTask="true"`:** ao fechar/remover o app dos recentes, o serviço, o Bluetooth e o GPS são encerrados imediatamente (**0% de consumo em segundo plano**).
+  - **`START_NOT_STICKY` + `stopWithTask="true"`:** ao fechar/remover o app dos recentes, o serviço, o Bluetooth (SPP e BLE) e o GPS são encerrados imediatamente (**0% de consumo em segundo plano**).
+  - **Ícones e splash transparente (`v3.0.0`):** splash sem borda quadrada visível sobre `#0B0F17`.
 - **Distribuição:** APK compilado via workflow GitHub Actions (`build-android-apk.yml`) e publicado no **GitHub Releases**.
+
+### 3.4 Plataforma Universal (`v3.0.0` — Ondas 1, 2 e 3)
+- **Onda 1 — Super-Motor de Combustível Universal:** soma **`STFT + LTFT` (`PID 0107`)**, prioriza sensor Flex físico **`PID 0152`** (`ECU_0152`), suporta **Etanol vs. Gasolina** com faixas específicas, adiciona **Calculadora Flex (`R$/km`)**, **Gráfico de Evolução dos Postos em SVG**, **Laudo do Posto** compartilhável **sem GPS** e remove textos hardcoded do Civic.
+- **Onda 2 — APK Android Universal:** Bluetooth Classic SPP + BLE GATT nativos no `OpenObdForegroundService`, `scripts/sync-www.js` sincronizando `design-system/` e `src/`, e splash transparente sem borda.
+- **Onda 3 — Modularização, Design System & Saúde do Motor:** módulos UMD independentes ([src/fuel-engine-v3.js](../src/fuel-engine-v3.js) e [src/health-engine.js](../src/health-engine.js)), tokens e utilitários em [design-system/tokens.css](../design-system/tokens.css) + [docs/DESIGN_SYSTEM.md](DESIGN_SYSTEM.md), Onboarding de 3 passos e painel **Saúde do Motor (0–100)** em 4 pilares (Térmico, Elétrico, Injeção e Eficiência).
 
 ---
 
@@ -84,14 +90,25 @@ Radiografia obtida via [scripts/analyze_backup.py](../scripts/analyze_backup.py)
 
 > **Impacto prático da v2:** apenas removendo aceleração/lenta/pré-purga e desconvolvendo os `9,7 L` residuais (`E54`) dos `25,47 L` abastecidos no Shell Neo (`23/12`), a diferença real frente à leva anterior saltou de `-1,94%` (v1) para **`-6,16%`**, com **IQR** reduzido de `9,40%` para **`6,30%`** e estimativa isolada da bomba em **`E35`** (antes mesmo de descontar o `stftBaseline` mecânico do carro). O alerta pontual `lenta-cruz = +6,20%` na leva Shell Neo merece acompanhamento nas próximas viagens quentes para descartar entrada falsa de ar/vácuo (globalmente está em `+2,40%`).
 
+### 4.2 Score Saúde do Motor (`v3.0.0`, 4 pilares × 25%)
+
+Resultado obtido via Seção 9 de [scripts/analyze_backup.py](../scripts/analyze_backup.py) no backup real Civic 2007 R18A1 (`LTFT`/`PID 0152` ausentes neste backup `v2.4.1`, fallback automático para `STFT`):
+
+- **Score Global:** **`90/100` (`Excelente`)**
+- **Térmico:** `100/100` (água máx `98°C`, mediana até `80°C`: `158s`)
+- **Elétrico:** `95/100` (média `14,34V`, `0,23%` das amostras `< 13,0V`)
+- **Injeção:** `86/100` (`IQR 9,3%`, lenta−cruz global `+2,40%`, `VE%` média `65,9%`)
+- **Eficiência:** `79/100` (`25,7%` parado, `14,6%` em cut-off)
+- **Dicas acionáveis geradas:** acompanhar `118` amostras `< 13,0V` (`97` após `> 15s`), calibrar baseline após tanque cheio (`IQR 9,3%`), monitorar lenta−cruz `+6,20%` da última leva (Shell Neo) e observar impacto do trânsito parado (`25,7%`).
+
 ---
 
 ## 5. Próximos Passos
 
-1. **Compilar e instalar o APK Android (`v2.6.0`)** no celular físico (via GitHub Actions `build-android-apk.yml` / GitHub Releases).
+1. **Compilar e instalar o APK Android (`v3.0.0`)** no celular físico (via GitHub Actions `build-android-apk.yml` / GitHub Releases) e validar SPP + BLE GATT + splash transparente.
 2. **Testar em uso real:**
    - Gravação contínua em 2º plano com Spotify/YouTube Music tocando e tela apagada (> 5 min).
    - Encerramento limpo pelo botão **`⏹ Parar`** na notificação e ao remover o app dos recentes (`stopWithTask="true"` + `START_NOT_STICKY`), validando **0%** de dreno em repouso.
    - Cobertura `dist_obd / delta_PID_0131` próxima de 100% em trajetos completos.
 3. **Calibrar o baseline adaptativo de STFT** após um tanque cheio completo no Civic R18A1 e validar em uso real o Motor Químico v2 (acompanhando o indicador Lenta vs. Cruzeiro após o alerta pontual `+6,20%` na leva Shell Neo).
-4. **Modularização futura:** extrair gradualmente cálculos OBD/combustível, IndexedDB e ponte nativa Capacitor de `index.html` para módulos dedicados e testáveis.
+4. **Modularização contínua:** expandir a arquitetura iniciada em `src/fuel-engine-v3.js` e `src/health-engine.js`, extraindo IndexedDB e bridge Capacitor de `index.html` com testes automatizados.

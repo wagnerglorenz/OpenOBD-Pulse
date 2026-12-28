@@ -1,9 +1,9 @@
 {
-  "version": "2.6.3",
+  "version": "3.0.0",
   "minCompatibleVersion": "1.0.0",
   "schemaVersion": 2,
   "minCompatibleSchema": 1,
   "requiresReinstall": false,
   "downloadUrl": "https://wagnerglorenz.github.io/OpenOBD-Pulse/",
-  "notes": "Selo automático de 2º Plano Nativo no APK Android, detecção mais rápida de chave desligada e separação correta de viagens após desligar o carro."
+  "notes": "OpenOBD Pulse v3.0.0: Super-Motor Universal de Combustível (STFT+LTFT, PID 0152 Flex, Etanol/Gasolina, Calculadora Flex, gráfico SVG e Laudo sem GPS), BLE GATT nativo no Android APK, Design System modular, onboarding em 3 passos e Painel Saúde do Motor (0–100)."
 }

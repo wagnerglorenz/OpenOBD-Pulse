@@ -4,6 +4,22 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v3.0.0] - 2026-12-28
+### Onda 1 — Super-Motor Universal de Combustível
+- **Suporte `STFT + LTFT` (`PID 0107`) e Sensor Flex (`PID 0152`) (`src/fuel-engine-v3.js`, `index.html`)**: Polling condicional de `0107` e `0152` no `slowTick`, priorizando leitura direta de etanol (`ECU_0152`) sobre `STFT_LTFT` e `STFT`, com suporte completo a bombas de **Etanol Hidratado** em `#refuelFuelTypeSelect` e `#editStationFuelTypeSelect`.
+- **Gráfico de Evolução SVG, Calculadora Flex R$/km & Laudo sem GPS (`index.html`, `src/fuel-engine-v3.js`)**: Novos blocos `#fuelEvolutionChartBox` e `#flexBreakEvenBox` na aba `⛽ Posto`, selo da fonte química (`ECU 0152` / `STFT+LTFT` / `STFT`) no dossiê e ranking, e botão **`📤 Laudo`** (Web Share / área de transferência, zero coordenadas GPS).
+- **Textos Universais Multi-Veículo**: Removidos textos fixos de Civic 2007 da UI e exibido `#seedNov09Box` apenas quando o veículo ativo for `veh_civic_r18`.
+
+### Onda 2 — APK Android Universal (SPP + BLE GATT) & Ícones Transparentes
+- **Bluetooth BLE GATT Nativo (`OpenObdForegroundService.java`, `OpenObdBackgroundPlugin.java`, `index.html`)**: Nova ponte `NATIVE_BLE` em `connectBLE()`, `sendObdCommand()` e `markDisconnected()` com descoberta de serviços ELM327 BLE, encerramento completo em `onTaskRemoved` e sincronização de `design-system/` + `src/` via `scripts/sync-www.js`.
+- **Splash & Launcher Sem Borda**: Emblema transparente em `#0B0F17` gerado para todas as densidades Android.
+
+### Onda 3 — Modularização, Design System, Onboarding & Saúde do Motor
+- **Design System & Motores Modulares (`design-system/tokens.css`, `docs/DESIGN_SYSTEM.md`, `src/fuel-engine-v3.js`, `src/health-engine.js`)**: Tokens semânticos CSS e módulos UMD integrados ao `index.html` e ao cache offline (`openobd-pulse-v22`).
+- **Onboarding 3 Passos & Painel Saúde do Motor (0–100)**: Novo cartão dispensável `#fuelQuickStartCard` na aba `⛽ Posto` e painel `#engineHealthCard` (4 pilares: Térmico, Elétrico, Injeção e Eficiência) na aba `⚡ Elétrica`.
+
+---
+
 ## [v2.6.3] - 2026-12-28
 ### Corrigido & Melhorado
 - **2º Plano Nativo Automático na Interface (`index.html`)**: No APK Android, o botão `🔋 2º Plano: OFF/ON` agora exibe um selo informativo **`🔋 2º Plano Nativo: Automático`** (sem acionar áudio silencioso nem disputar foco com a música); o botão continua ativo apenas na PWA de navegador.

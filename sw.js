@@ -1,8 +1,11 @@
-const CACHE_NAME = 'openobd-pulse-v21';
+const CACHE_NAME = 'openobd-pulse-v22';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './design-system/tokens.css',
+  './src/fuel-engine-v3.js',
+  './src/health-engine.js',
   './icon.svg',
   './icon-192.png',
   './icon-512.png',

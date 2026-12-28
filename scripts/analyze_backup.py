@@ -131,6 +131,29 @@ def robust_stats(values: list[float], trim_frac: float = 0.15) -> dict[str, floa
     }
 
 
+def compute_total_trim(row: dict[str, Any]) -> tuple[float | None, float | None, float | None]:
+    stft = to_float(row.get("stft"))
+    ltft = to_float(row.get("ltft"))
+    if stft is None and ltft is None:
+        return None, None, None
+    total = (stft if stft is not None else 0.0) + (ltft if ltft is not None else 0.0)
+    return total, stft, ltft
+
+
+def clamp(val: float, lo: float = 0.0, hi: float = 100.0) -> float:
+    return max(lo, min(hi, val))
+
+
+def health_grade(score: float) -> str:
+    if score >= 85.0:
+        return "Excelente"
+    if score >= 70.0:
+        return "Boa"
+    if score >= 50.0:
+        return "Atencao"
+    return "Critica"
+
+
 def is_steady_cruise_sample(row: dict[str, Any], prev_tps: float | None) -> bool:
     cool = to_float(row.get("coolant")) or 0.0
     lcmd = to_float(row.get("lambdaCmd"))
@@ -753,8 +776,8 @@ def analyze(path: Path) -> int:
             cnt = rpm_bands.get(band, 0)
             print(f"  - {band:>9s}: {cnt:6d} ({cnt / running_rows * 100.0:5.1f}%)")
 
-    # 8. Motor Quimico v2 (Steady-State Cruise, Purga 15km/1.5L e Desconvolucao)
-    section("8. MOTOR QUIMICO V2 (CRUZEIRO ESTAVEL, PURGA 15 KM/1.5 L E DESCONVOLUCAO)")
+    # 8. Motor Quimico v2/v3 Universal (STFT+LTFT, PID 0152, Purga 15km/1.5L e Desconvolucao)
+    section("8. MOTOR QUIMICO V2/V3 UNIVERSAL (STFT+LTFT, PID 0152, PURGA 15 KM/1.5 L)")
     purge_km = 15.0
     purge_liters = 1.5
     odo_offset = to_float(data.get("odoOffset"))
@@ -765,6 +788,8 @@ def analyze(path: Path) -> int:
     regime_idle: list[float] = []
     regime_accel_cl: list[float] = []
     regime_accel_all: list[float] = []
+    ltft_present = 0
+    eth0152_all: list[float] = []
 
     for s in sessions:
         prev_tps: float | None = None
@@ -772,21 +797,33 @@ def analyze(path: Path) -> int:
             if not isinstance(r, dict):
                 continue
             tps = to_float(r.get("tps"))
-            stft = to_float(r.get("stft"))
-            if stft is not None:
+            total_trim, stft, ltft = compute_total_trim(r)
+            eth0152 = to_float(r.get("ethanolSensorPct"))
+            if ltft is not None:
+                ltft_present += 1
+            if eth0152 is not None and 0.0 <= eth0152 <= 100.0:
+                eth0152_all.append(eth0152)
+            if stft is not None and total_trim is not None:
                 if is_steady_cruise_sample(r, prev_tps):
-                    regime_cruise.append(stft)
+                    regime_cruise.append(total_trim)
                 if is_warm_idle_sample(r):
-                    regime_idle.append(stft)
+                    regime_idle.append(total_trim)
                 if is_accel_high_load_sample(r, prev_tps):
-                    regime_accel_all.append(stft)
+                    regime_accel_all.append(total_trim)
                     if r.get("fuelSys") == "Closed Loop":
-                        regime_accel_cl.append(stft)
+                        regime_accel_cl.append(total_trim)
             if tps is not None:
                 prev_tps = tps
 
-    print(f"Baseline STFT do veiculo: {stft_baseline:+.2f}%  |  odoOffset: {f'{odo_offset:.0f} km' if odo_offset is not None else 'N/D'}")
-    print("\nRegimes de STFT (motor >= 80°C):")
+    trim_label = "STFT+LTFT" if ltft_present > 0 else "STFT"
+    print(f"Baseline {trim_label} veiculo: {stft_baseline:+.2f}%  |  odoOffset: {f'{odo_offset:.0f} km' if odo_offset is not None else 'N/D'}")
+    print(
+        f"Sensores extras      : LTFT (PID 0107)={ltft_present}/{total_rows} | "
+        f"Sensor Etanol (PID 0152)={len(eth0152_all)}/{total_rows}"
+    )
+    if eth0152_all:
+        print(f"  PID 0152 leitura   : min={min(eth0152_all):.0f}% | mediana={statistics.median(eth0152_all):.0f}% | max={max(eth0152_all):.0f}%")
+    print(f"\nRegimes de {trim_label} (motor >= 80°C):")
     print(f"  {'Regime':<34s} {'n':>6s} {'Media':>8s} {'Mediana':>8s} {'Trim15%':>8s} {'IQR':>7s}")
     print(f"  {'-' * 34} {'-' * 6} {'-' * 8} {'-' * 8} {'-' * 8} {'-' * 7}")
     for label_r, vals_r in (
@@ -806,18 +843,20 @@ def analyze(path: Path) -> int:
 
     cruise_stats_all = robust_stats(regime_cruise)
     idle_stats_all = robust_stats(regime_idle)
+    global_idle_cruise_diff: float | None = None
     if cruise_stats_all and idle_stats_all:
-        idle_cruise_diff = float(idle_stats_all["med"]) - float(cruise_stats_all["med"])
+        global_idle_cruise_diff = float(idle_stats_all["med"]) - float(cruise_stats_all["med"])
         diag_txt = (
             "ALERTA (> +6.0%): possivel entrada falsa de ar / vacuo"
-            if idle_cruise_diff > 6.0
+            if global_idle_cruise_diff > 6.0
             else "OK (<= +6.0%)"
         )
         print(
             f"\nDiagnostico Lenta vs. Cruzeiro (global): "
-            f"{idle_stats_all['med']:+.2f}% - ({cruise_stats_all['med']:+.2f}%) = {idle_cruise_diff:+.2f}%  ->  {diag_txt}"
+            f"{idle_stats_all['med']:+.2f}% - ({cruise_stats_all['med']:+.2f}%) = {global_idle_cruise_diff:+.2f}%  ->  {diag_txt}"
         )
 
+    latest_batch_idle_diff: float | None = None
     # Matching cronologico por ancora PID 0131 (+-24h) com fallback por janela temporal
     if refuels:
         batch_sessions: dict[int, list[dict[str, Any]]] = {i: [] for i in range(len(refuels))}
@@ -857,6 +896,9 @@ def analyze(path: Path) -> int:
             pp_idle: list[float] = []
             all_steady: list[float] = []
             all_idle: list[float] = []
+            pp_eth0152: list[float] = []
+            all_eth0152: list[float] = []
+            batch_has_ltft = False
             for s in b_sess:
                 prev_ts_b: float | None = None
                 prev_tps_b: float | None = None
@@ -874,17 +916,24 @@ def analyze(path: Path) -> int:
                     if ts_b is not None:
                         prev_ts_b = ts_b
                     purged = (cum_km >= purge_km) or (cum_l >= purge_liters)
-                    stft_b = to_float(r.get("stft"))
+                    total_b, stft_b, ltft_b = compute_total_trim(r)
+                    eth_b = to_float(r.get("ethanolSensorPct"))
+                    if ltft_b is not None:
+                        batch_has_ltft = True
+                    if eth_b is not None and 0.0 <= eth_b <= 100.0:
+                        all_eth0152.append(eth_b)
+                        if purged:
+                            pp_eth0152.append(eth_b)
                     tps_b = to_float(r.get("tps"))
-                    if stft_b is not None:
+                    if stft_b is not None and total_b is not None:
                         if is_steady_cruise_sample(r, prev_tps_b):
-                            all_steady.append(stft_b)
+                            all_steady.append(total_b)
                             if purged:
-                                pp_steady.append(stft_b)
+                                pp_steady.append(total_b)
                         if is_warm_idle_sample(r):
-                            all_idle.append(stft_b)
+                            all_idle.append(total_b)
                             if purged:
-                                pp_idle.append(stft_b)
+                                pp_idle.append(total_b)
                     if tps_b is not None:
                         prev_tps_b = tps_b
 
@@ -901,11 +950,32 @@ def analyze(path: Path) -> int:
             st_use = st_pp if (st_pp is not None and int(st_pp["n"]) >= 15) else robust_stats(all_steady)
             purge_ok = st_pp is not None and int(st_pp["n"]) >= 15
             idle_use = robust_stats(pp_idle if pp_idle else all_idle)
+            eth_sens_use = pp_eth0152 if len(pp_eth0152) >= 3 else all_eth0152
 
-            if st_use is not None:
+            if eth_sens_use:
+                tank_eth = int(round(statistics.median(eth_sens_use)))
+                tank_gas = 100 - tank_eth
+                source_tag = "ECU_0152"
+                conf = "Alta" if len(pp_eth0152) >= 3 else "Media (pre-purga)"
+                if prev_tank_eth is not None and v_new > 0.0:
+                    raw_iso = ((v_old + v_new) * tank_eth - v_old * prev_tank_eth) / v_new
+                    iso_eth = int(min(100, max(0, round(raw_iso))))
+                    iso_str = f"E{iso_eth} ({100 - iso_eth}% Gas / {iso_eth}% Alc)"
+                else:
+                    iso_str = "indisponivel (1a leva)"
+                print(
+                    f"  [{i + 1}] {lbl} | {station} (ancora={anchor_tag}, fonte={source_tag}, {len(b_sess)} sess, {cum_km:.1f} km / {cum_l:.2f} L)"
+                )
+                print(
+                    f"      Sensor Flex PID 0152: n={len(eth_sens_use)} | conf={conf} | "
+                    f"Tanque: E{tank_eth} ({tank_gas}% Gas / {tank_eth}% Alc) | Posto isolado: {iso_str}"
+                )
+                prev_tank_eth = tank_eth
+            elif st_use is not None:
                 rep = float(st_use["rep"])
                 iqr = float(st_use["iqr"])
                 n_use = int(st_use["n"])
+                source_tag = "STFT_LTFT" if batch_has_ltft else "STFT"
                 conf = confidence_label(n_use, iqr) if purge_ok else "Baixa (pre-purga)"
                 tank_eth = estimate_ethanol_pct(rep, stft_baseline)
                 tank_gas = 100 - tank_eth
@@ -919,10 +989,11 @@ def analyze(path: Path) -> int:
                 idle_diff_str = ""
                 if idle_use is not None:
                     diff_b = float(idle_use["med"]) - float(st_use["med"])
+                    latest_batch_idle_diff = diff_b
                     hint_b = " [ALERTA vacuo]" if diff_b > 6.0 else ""
                     idle_diff_str = f" | lenta-cruz={diff_b:+.2f}%{hint_b}"
                 print(
-                    f"  [{i + 1}] {lbl} | {station} (ancora={anchor_tag}, {len(b_sess)} sess, {cum_km:.1f} km / {cum_l:.2f} L)"
+                    f"  [{i + 1}] {lbl} | {station} (ancora={anchor_tag}, fonte={source_tag}, {len(b_sess)} sess, {cum_km:.1f} km / {cum_l:.2f} L)"
                 )
                 print(
                     f"      Pos-purga steady: n={n_use} | med={st_use['med']:+.2f}% | trim15={st_use['trim15']:+.2f}% | "
@@ -936,6 +1007,136 @@ def analyze(path: Path) -> int:
                 prev_rep_stft = rep
             else:
                 print(f"  [{i + 1}] {lbl} | {station} ({len(b_sess)} sess, {cum_km:.1f} km / {cum_l:.2f} L) | sem amostras cruzeiro")
+
+    # 9. Saude do Motor (0-100) — 4 pilares (25% cada)
+    section("9. SAUDE DO MOTOR (SCORE 0-100 — 4 PILARES x 25%)")
+    tips: list[str] = []
+
+    # Pilar 1: Termico
+    cool_max = max(coolants_valid) if coolants_valid else 90.0
+    warn_near_max = 98.0
+    temp_pts = 50.0 if cool_max <= warn_near_max else max(10.0, 50.0 - (cool_max - warn_near_max) * 5.0)
+    if sec_to_80:
+        warm_med = float(statistics.median(sec_to_80))
+        if warm_med <= 240.0:
+            warm_pts = 50.0
+        elif warm_med <= 420.0:
+            warm_pts = 50.0 - (warm_med - 240.0) / 180.0 * 20.0
+        elif warm_med <= 600.0:
+            warm_pts = 30.0 - (warm_med - 420.0) / 180.0 * 15.0
+        else:
+            warm_pts = 10.0
+    else:
+        warm_med = None
+        warm_pts = 40.0
+    p_thermal = clamp(temp_pts + warm_pts)
+    if cool_max > warn_near_max:
+        tips.append(f"Temperatura maxima elevada ({cool_max:.0f}°C): verifique ventoinha, aditivo e radiador.")
+    if warm_med is not None and warm_med > 300.0:
+        tips.append(f"Aquecimento lento ate 80°C (mediana {warm_med:.0f}s): monitore valvula termostatica.")
+
+    # Pilar 2: Eletrico
+    if volts_running:
+        v_avg = float(statistics.mean(volts_running))
+        low_pct = volts_low_13_all / len(volts_running) * 100.0
+        if 13.7 <= v_avg <= 14.7:
+            v_pts = 60.0
+        elif (13.3 <= v_avg < 13.7) or (14.7 < v_avg <= 14.95):
+            v_pts = 45.0
+        elif (13.0 <= v_avg < 13.3) or (14.95 < v_avg <= 15.2):
+            v_pts = 25.0
+        else:
+            v_pts = 10.0
+        low_penalty = min(40.0, low_pct * 20.0)
+        p_electrical = clamp(v_pts + (40.0 - low_penalty))
+        if low_pct >= 0.2 or volts_low_13_sustained > 0:
+            tips.append(
+                f"{volts_low_13_all} amostras < 13.0V com motor ligado ({volts_low_13_sustained} apos >15s): "
+                f"acompanhe bateria e regulador do alternador sob carga."
+            )
+    else:
+        v_avg = None
+        low_pct = 0.0
+        p_electrical = 70.0
+
+    # Pilar 3: Injecao
+    if cruise_stats_all:
+        c_iqr = float(cruise_stats_all["iqr"])
+        if c_iqr <= 6.0:
+            iqr_pts = 40.0
+        elif c_iqr <= 9.0:
+            iqr_pts = 34.0
+        elif c_iqr <= 12.0:
+            iqr_pts = 26.0
+        elif c_iqr <= 16.0:
+            iqr_pts = 16.0
+        else:
+            iqr_pts = 8.0
+    else:
+        c_iqr = None
+        iqr_pts = 28.0
+    if global_idle_cruise_diff is not None:
+        if global_idle_cruise_diff <= 3.0:
+            vac_pts = 35.0
+        elif global_idle_cruise_diff <= 6.0:
+            vac_pts = 28.0
+        elif global_idle_cruise_diff <= 9.0:
+            vac_pts = 14.0
+        else:
+            vac_pts = 5.0
+    else:
+        vac_pts = 25.0
+    ve_avg = float(statistics.mean(ve_values)) if ve_values else None
+    if ve_avg is None:
+        ve_pts = 18.0
+    elif ve_avg >= 60.0:
+        ve_pts = 25.0
+    elif ve_avg >= 50.0:
+        ve_pts = 20.0
+    elif ve_avg >= 40.0:
+        ve_pts = 14.0
+    else:
+        ve_pts = 8.0
+    p_injection = clamp(iqr_pts + vac_pts + ve_pts)
+    if c_iqr is not None and c_iqr > 9.0:
+        tips.append(f"Dispersao de {trim_label} em cruzeiro alta (IQR {c_iqr:.1f}%): calibre baseline apos tanque cheio.")
+    if latest_batch_idle_diff is not None and latest_batch_idle_diff > 6.0:
+        tips.append(
+            f"Ultima leva com lenta-cruzeiro = {latest_batch_idle_diff:+.2f}% (> +6.0%): "
+            f"monitore possivel entrada falsa de ar/vacuo nas proximas viagens."
+        )
+    elif global_idle_cruise_diff is not None and global_idle_cruise_diff > 6.0:
+        tips.append(
+            f"Lenta vs. Cruzeiro global em {global_idle_cruise_diff:+.2f}% (> +6.0%): "
+            f"verifique mangueiras de vacuo e junta do coletor."
+        )
+
+    # Pilar 4: Eficiencia
+    idle_pct_time = (idle_time_s / total_time_s * 100.0) if total_time_s > 0 else 25.0
+    idle_pts = clamp(50.0 - max(0.0, idle_pct_time - 10.0) * 1.1, 10.0, 50.0)
+    cutoff_pts = clamp(10.0 + new_pct_time * 2.5, 10.0, 50.0)
+    p_efficiency = clamp(idle_pts + cutoff_pts)
+    if idle_pct_time > 25.0:
+        tips.append(f"Tempo em marcha lenta em {idle_pct_time:.1f}%: transito parado eleva o consumo medio.")
+
+    total_health = round(0.25 * (p_thermal + p_electrical + p_injection + p_efficiency))
+    grade = health_grade(total_health)
+    print(f"Score Global : {total_health}/100  ({grade})")
+    print(f"  - Termico    : {round(p_thermal):3d}/100  (agua max={cool_max:.0f}°C, med->80°C={f'{warm_med:.0f}s' if warm_med is not None else 'N/D'})")
+    print(f"  - Eletrico   : {round(p_electrical):3d}/100  (media={f'{v_avg:.2f}V' if v_avg is not None else 'N/D'}, <13.0V={low_pct:.2f}%)")
+    print(
+        f"  - Injecao    : {round(p_injection):3d}/100  "
+        f"(IQR={f'{c_iqr:.1f}%' if c_iqr is not None else 'N/D'}, "
+        f"lenta-cruz={f'{global_idle_cruise_diff:+.2f}%' if global_idle_cruise_diff is not None else 'N/D'}, "
+        f"VE={f'{ve_avg:.1f}%' if ve_avg is not None else 'N/D'})"
+    )
+    print(f"  - Eficiencia : {round(p_efficiency):3d}/100  (parado={idle_pct_time:.1f}%, cut-off={new_pct_time:.1f}%)")
+    if tips:
+        print("Dicas praticas:")
+        for t in tips:
+            print(f"  * {t}")
+    else:
+        print("Dicas praticas: nenhum ponto de atencao detectado.")
 
     print()
     return 0

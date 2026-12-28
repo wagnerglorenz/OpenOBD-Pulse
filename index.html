@@ -16,6 +16,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="./design-system/tokens.css" />
   <style>
     html, body { overscroll-behavior-y: none; overscroll-behavior: none; touch-action: pan-y; }
     body { font-family: system-ui, -apple-system, sans-serif; background-color: #0b0f17; color: #e2e8f0; padding-bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
@@ -188,6 +189,7 @@
               <option value="Gasolina Comum">Gasolina Comum</option>
               <option value="Gasolina Aditivada">Gasolina Aditivada</option>
               <option value="Gasolina Premium">Gasolina Premium / Podium</option>
+              <option value="Etanol">Etanol Hidratado</option>
             </select>
           </div>
         </div>
@@ -374,12 +376,12 @@
           <div>
             <label for="vehTankLiters" class="text-[10px] text-cyan-300 uppercase font-bold block">Tanque (Litros)</label>
             <input id="vehTankLiters" type="number" step="1" value="50" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white font-bold mono outline-none focus:border-cyan-400" />
-            <span class="text-[9px] text-slate-400 block mt-0.5">Civic 2007 = 50 L</span>
+            <span class="text-[9px] text-slate-400 block mt-0.5">Ex.: 50 L</span>
           </div>
           <div>
             <label for="vehGaugeBars" class="text-[10px] text-emerald-300 uppercase font-bold block">Marcador Painel</label>
             <select id="vehGaugeBars" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-2 py-2 text-white outline-none focus:border-cyan-400">
-              <option value="20" selected>20 riscos (Civic)</option>
+              <option value="20" selected>20 riscos</option>
               <option value="12">12 riscos</option>
               <option value="8">8 riscos</option>
               <option value="0">Ponteiro (L)</option>
@@ -807,6 +809,9 @@
           </div>
         </div>
       </section>
+
+      <!-- Painel Saúde do Motor (0–100) -->
+      <div id="engineHealthCard"></div>
     </div>
 
     <!-- ================= ABA 3: POSTO, LEVA ATUAL & TANQUE ================= -->
@@ -828,8 +833,26 @@
 
       <!-- SUB-ABA 1: LEVA DE COMBUSTÍVEL ATUAL & MEDIDOR DE TANQUE CALIBRÁVEL -->
       <div id="refuelSubBatch" class="space-y-3">
-        <!-- Atalho 1-Toque para o Abastecimento de 09/11 (21L / R$ 150) se ainda não existir -->
-        <div id="seedNov09Box" class="card p-3 border-emerald-500/40 bg-emerald-950/20 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <!-- Onboarding rápido em 3 passos (dispensável) -->
+        <div id="fuelQuickStartCard" class="obd-quickstart space-y-2 text-xs">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-black text-cyan-200">🚀 Teste de Combustível em 3 Passos</h3>
+              <p class="text-[11px] text-slate-300 mt-0.5">Meça a qualidade real do posto com privacidade 100% local.</p>
+            </div>
+            <button id="btnDismissQuickStart" type="button" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[10px] font-bold shrink-0">
+              Entendi, ocultar
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+            <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2"><b>1)</b> Conectar <b>OBD-II</b> ou <b>Só GPS</b></div>
+            <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2"><b>2)</b> Registrar <b>Posto</b> em <i>Abastecer</i></div>
+            <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2"><b>3)</b> Rodar <b>15 km</b> e gerar <b>Laudo</b></div>
+          </div>
+        </div>
+
+        <!-- Atalho 1-Toque para o Abastecimento de 09/11 (exibido apenas para veh_civic_r18) -->
+        <div id="seedNov09Box" class="hidden card p-3 border-emerald-500/40 bg-emerald-950/20 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div>
             <div class="font-bold text-emerald-300">⚡ Abastecimento Inicial de Seg 09/11 (21,0 L • R$ 150,00)</div>
             <div class="text-[11px] text-slate-300">Toque ao lado para registrar sua leva de 09/11 e vincular automaticamente todas as viagens feitas desde então!</div>
@@ -839,12 +862,12 @@
           </button>
         </div>
 
-        <!-- Medidor Visual do Tanque (50L / 20 Riscos Civic) + Saldo da Leva + Autonomia até 2-3 Riscos -->
+        <!-- Medidor Visual do Tanque + Saldo da Leva + Autonomia -->
         <section class="card p-3.5 space-y-3 border-cyan-500/30">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 class="text-sm font-bold text-white">⛽ Combustível no Tanque &amp; Saldo da Leva Atual</h2>
-              <p id="tankSpecSubtitle" class="text-[11px] text-slate-400">Manual Civic 2007: Tanque 50 L (20 riscos) • Reserva ~8,5 L • Meta: abastecer com 2 a 3 riscos (~9,5 L).</p>
+              <p id="tankSpecSubtitle" class="text-[11px] text-slate-400">Configure tanque e riscos no perfil do veículo.</p>
             </div>
             <button type="button" onclick="switchRefuelSubTab('form')" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs">
               + Novo Abastecimento
@@ -855,8 +878,8 @@
           <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
             <div class="flex items-center justify-between text-xs">
               <span class="text-slate-400 font-bold">E (Reserva)</span>
-              <span id="tankGaugeBarsLabel" class="font-extrabold text-cyan-300 mono">-- / 20 riscos (~-- L)</span>
-              <span class="text-slate-400 font-bold">F (50 L)</span>
+              <span id="tankGaugeBarsLabel" class="font-extrabold text-cyan-300 mono">-- / -- riscos (~-- L)</span>
+              <span id="tankGaugeFullLabel" class="text-slate-400 font-bold">F (50 L)</span>
             </div>
             <div id="tankDigitalBarsContainer" class="grid grid-cols-20 gap-1 h-5"></div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-xs mono">
@@ -963,6 +986,46 @@
             </details>
           </div>
         </section>
+
+        <!-- Gráfico de Evolução dos Postos (SVG) -->
+        <section class="card p-3.5 space-y-2 border-cyan-500/25">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs font-bold text-cyan-300">📈 Evolução dos Postos (Álcool % × Consumo OBD)</h3>
+            <span class="text-[10px] text-slate-400">Últimas 8 levas analisadas</span>
+          </div>
+          <div id="fuelEvolutionChartBox" class="obd-chart-wrap"></div>
+        </section>
+
+        <!-- Calculadora Flex: Gasolina vs Etanol (R$/km) -->
+        <section id="flexBreakEvenBox" class="card p-3.5 space-y-2.5 border-amber-500/30">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold text-amber-300">⚖️ Calculadora Flex (Gasolina vs. Etanol • R$/km)</h3>
+              <p class="text-[10px] text-slate-400">Usa sua média real de Etanol se informada, ou estima 70% da média de Gasolina.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <label class="bg-slate-950 border border-slate-700 rounded-xl p-2 block">
+              <span class="text-[10px] text-emerald-300 font-bold block">Gasolina (R$/L)</span>
+              <input id="flexGasPrice" type="number" step="0.01" placeholder="6.15" class="w-full mt-0.5 bg-transparent text-white font-bold mono outline-none" />
+            </label>
+            <label class="bg-slate-950 border border-slate-700 rounded-xl p-2 block">
+              <span class="text-[10px] text-sky-300 font-bold block">Etanol (R$/L)</span>
+              <input id="flexEthPrice" type="number" step="0.01" placeholder="4.19" class="w-full mt-0.5 bg-transparent text-white font-bold mono outline-none" />
+            </label>
+            <label class="bg-slate-950 border border-slate-700 rounded-xl p-2 block">
+              <span class="text-[10px] text-emerald-300 font-bold block">Gasolina (km/L)</span>
+              <input id="flexGasKml" type="number" step="0.1" placeholder="10.0" class="w-full mt-0.5 bg-transparent text-white font-bold mono outline-none" />
+            </label>
+            <label class="bg-slate-950 border border-slate-700 rounded-xl p-2 block">
+              <span class="text-[10px] text-sky-300 font-bold block">Etanol (km/L)</span>
+              <input id="flexEthKml" type="number" step="0.1" placeholder="Auto (70%)" class="w-full mt-0.5 bg-transparent text-white font-bold mono outline-none" />
+            </label>
+          </div>
+          <div id="flexBreakEvenResult" class="text-[11px] mono text-slate-300 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2">
+            Preencha os preços acima para comparar o custo por quilômetro (R$/km).
+          </div>
+        </section>
       </div>
 
       <!-- SUB-ABA 2: FORMULÁRIO DE NOVO ABASTECIMENTO -->
@@ -1005,6 +1068,7 @@
               <option value="Gasolina Comum">Gasolina Comum</option>
               <option value="Gasolina Aditivada">Gasolina Aditivada</option>
               <option value="Gasolina Premium">Gasolina Premium / Podium</option>
+              <option value="Etanol">Etanol Hidratado</option>
             </select>
           </div>
           <div class="bg-slate-950 border border-slate-700 rounded-xl p-2.5">
@@ -1179,7 +1243,7 @@
           <div id="terminalOutput" class="mt-2 h-32 overflow-y-auto mono text-[10px] space-y-1 text-slate-300"></div>
           <div class="mt-2 pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <button id="btnCheckUpdateManual" type="button" class="px-2.5 py-1.5 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/40 text-[11px] font-semibold">
-              🔄 Verificar Atualização (<span id="appVersionBadge">v2.6.3</span>)
+              🔄 Verificar Atualização (<span id="appVersionBadge">v3.0.0</span>)
             </button>
             <button id="btnResetVehicles" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 text-[11px] font-semibold">
               🔄 Resetar veículos e configuração inicial
@@ -1197,7 +1261,7 @@
             <img src="./icon.svg" class="w-11 h-11 rounded-xl border border-slate-700" alt="OpenOBD Pulse" />
             <div>
               <h2 class="text-base font-black text-white">OPEN<span class="text-cyan-400">OBD</span> <span class="text-emerald-400">PULSE</span></h2>
-              <p class="text-xs text-emerald-300 font-bold">Versão instalada: <span id="aboutAppVersion">v2.6.3</span></p>
+              <p class="text-xs text-emerald-300 font-bold">Versão instalada: <span id="aboutAppVersion">v3.0.0</span></p>
             </div>
           </div>
           <button id="btnCheckUpdateAbout" type="button" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs">
@@ -1315,6 +1379,8 @@
     </div>
   </nav>
 
+  <script src="./src/fuel-engine-v3.js"></script>
+  <script src="./src/health-engine.js"></script>
   <script>
     const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const IS_STANDALONE = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
@@ -1420,7 +1486,8 @@
         lambdaReal: 0, wbMa: 0, afr: 0, lambdaCmd: 0, lambdaDiff: 0,
         stft: 0, fuelSys: '--', timing: 0, load: 0, absLoad: 0,
         map: 0, vePct: 0, tps: 0, relTps: null, pedal: 0, coolant: 0, iat: 0,
-        ecuVolt: 0, o2v: 0, baro: 0, egr: 0, evap: 0, ecuDist0131: null, tankPct: null
+        ecuVolt: 0, o2v: 0, baro: 0, egr: 0, evap: 0, ecuDist0131: null, tankPct: null,
+        ltft: null, ethanolSensorPct: null
       }
     };
 
@@ -1917,14 +1984,14 @@
 
     const OBD_PID_LABELS = {
       '0103': 'Malha Combustível', '0104': 'Carga Motor', '0105': 'Temp. Água',
-      '0106': 'STFT Curto Prazo', '0107': 'LTFT Longo Prazo', '010B': 'Pressão MAP',
+      '0106': 'STFT Curto Prazo', '0107': 'LTFT (Longo Prazo)', '010B': 'Pressão MAP',
       '010C': 'Rotação RPM', '010D': 'Velocidade', '010E': 'Avanço Ignição',
       '010F': 'Temp. Ar IAT', '0110': 'Fluxo Ar MAF', '0111': 'Borboleta TPS',
       '0114': 'Sonda O2 B1S1', '0115': 'Sonda Pós-Cat B1S2', '011F': 'Tempo Ligado',
       '0121': 'Dist. MIL Acesa', '012C': 'EGR Comandada', '012E': 'Purga EVAP',
       '012F': 'Nível Tanque %', '0131': 'Dist. Pós-Reset', '0133': 'Pressão Baro',
       '0134': 'Wideband O2 (mA)', '0142': 'Tensão ECU', '0143': 'Carga Absoluta',
-      '0144': 'Lambda Alvo', '0145': 'Borboleta Relativa', '0149': 'Posição Pedal D', '014C': 'Atuador Borboleta'
+      '0144': 'Lambda Alvo', '0145': 'Borboleta Relativa', '0149': 'Posição Pedal D', '014C': 'Atuador Borboleta', '0152': 'Sensor Etanol Flex'
     };
 
     function isPidSupported(pid) {
@@ -2327,7 +2394,75 @@
       populateCompareSelects();
       renderRouteGroupStats();
       renderRefuelViews();
+      renderEngineHealthCard();
     }
+
+    function renderEngineHealthCard() {
+      const box = document.getElementById('engineHealthCard');
+      if (!box || !window.OpenObdHealth) return;
+      const result = window.OpenObdHealth.computeEngineHealthScore({
+        sessions: getVehicleSessions(),
+        refuels: getVehicleRefuels(),
+        vehicle: getActiveVehicle(),
+        thermalProfile: getVehicleThermalProfile()
+      });
+      box.innerHTML = window.OpenObdHealth.renderEngineHealthCardHtml(result);
+    }
+
+    function renderFlexBreakEven() {
+      const resEl = document.getElementById('flexBreakEvenResult');
+      if (!resEl || !window.OpenObdFuelV3?.calcFlexBreakEven) return;
+      const gasPrice = parseFloat(document.getElementById('flexGasPrice')?.value || '');
+      const ethPrice = parseFloat(document.getElementById('flexEthPrice')?.value || '');
+      const gasKml = parseFloat(document.getElementById('flexGasKml')?.value || '');
+      const ethKmlRaw = parseFloat(document.getElementById('flexEthKml')?.value || '');
+      const ethKml = !isNaN(ethKmlRaw) && ethKmlRaw > 0 ? ethKmlRaw : null;
+      const r = window.OpenObdFuelV3.calcFlexBreakEven({ gasPrice, ethPrice, gasKml, ethKml });
+      if (!r) {
+        resEl.textContent = 'Preencha preços de Gasolina, Etanol e média em km/L para comparar R$/km.';
+        resEl.className = 'text-[11px] mono text-slate-300 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2';
+        return;
+      }
+      const winBadge = r.winner === 'ETANOL'
+        ? '🏆 ETANOL compensa mais'
+        : r.winner === 'GASOLINA'
+          ? '🏆 GASOLINA compensa mais'
+          : '⚖️ Empate técnico';
+      const ethNote = ethKml ? 'medido' : 'est. 70%';
+      resEl.innerHTML = `<b>${winBadge}</b> • Gasolina: <b>R$ ${r.gasCostPerKm.toFixed(2)}/km</b> • Etanol: <b>R$ ${r.ethCostPerKm.toFixed(2)}/km</b> (${r.effEthKml.toFixed(1)} km/L, ${ethNote}) • Relação: <b>${r.ratioPct.toFixed(1)}%</b> (etanol compensa até <b>R$ ${r.maxEthPrice.toFixed(2)}/L</b>)`;
+      resEl.className = `text-[11px] mono rounded-xl px-3 py-2 border ${r.winner === 'ETANOL' ? 'bg-sky-500/10 border-sky-500/40 text-sky-200' : r.winner === 'GASOLINA' ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-200' : 'bg-slate-950 border-slate-700 text-slate-200'}`;
+    }
+
+    function formatFuelSourceLabel(src) {
+      if (src === 'ECU_0152') return 'ECU 0152';
+      if (src === 'STFT_LTFT') return 'STFT+LTFT';
+      return 'STFT';
+    }
+
+    window.shareStationReport = async (refId = null) => {
+      const vehRefs = getVehicleRefuels();
+      const rec = refId ? appState.refuels.find((x) => x.id === refId) : vehRefs[0];
+      if (!rec) return showToast('Nenhum abastecimento encontrado para gerar o laudo.');
+      const text = window.OpenObdFuelV3?.buildStationReportText
+        ? window.OpenObdFuelV3.buildStationReportText(rec, getActiveVehicle())
+        : `OpenOBD Pulse — Posto: ${rec.stationName || 'N/D'} (${rec.fuelType || 'Gasolina Comum'})`;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: `Laudo ${rec.stationName || 'OpenOBD Pulse'}`, text });
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+          showToast('📋 Laudo copiado (sem dados de GPS)!');
+          return;
+        }
+      } catch {}
+      showToast('Compartilhamento indisponível neste dispositivo.');
+    };
 
     // Calcula quilômetros rodados nas viagens desde uma data ISO (ou desde o último abastecimento)
     function calcSessionsSince(isoDate) {
@@ -2381,10 +2516,10 @@
       const btnSuggested = document.getElementById('btnUseSuggestedOdo');
       const odoInput = document.getElementById('refuelOdoInput');
 
-      if (statusEl) statusEl.innerHTML = '⏳ Consultando odômetro na ECU do Civic (PID 0131)...';
+      if (statusEl) statusEl.innerHTML = '⏳ Consultando odômetro na ECU do veículo (PID 0131)...';
 
       let ecuKm = null;
-      if ((appState.mode === 'SERIAL' && appState.serialPort) || appState.mode === 'NATIVE_SPP') {
+      if ((appState.mode === 'SERIAL' && appState.serialPort) || appState.mode === 'NATIVE_SPP' || appState.mode === 'NATIVE_BLE') {
         const wasLive = appState.liveRunning;
         appState.diagBusy = true;
         await new Promise((r) => setTimeout(r, 200));
@@ -2417,7 +2552,7 @@
       if (ecuKm !== null && appState.odoOffset === null) {
         promptBox.classList.remove('hidden');
         btnSuggested.classList.add('hidden');
-        promptMsg.innerHTML = `🔵 <b>ECU conectada (Contador 0131 = ${ecuKm} km)!</b> Como é o 1º sincronismo, qual o valor exato que aparece no painel do Civic agora? (Nos próximos abastecimentos o app lerá sozinho!)`;
+        promptMsg.innerHTML = `🔵 <b>ECU conectada (Contador 0131 = ${ecuKm} km)!</b> Como é o 1º sincronismo, qual o valor exato que aparece no painel do veículo agora? (Nos próximos abastecimentos o app lerá sozinho!)`;
         statusEl.innerHTML = `🔵 ECU respondeu <b>${ecuKm} km</b> no PID 0131. Digite o odômetro do painel abaixo para vincular.`;
         statusEl.className = 'text-[11px] text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 rounded-xl px-3 py-2';
         odoInput.focus();
@@ -2437,11 +2572,11 @@
           updateRefuelDeltaPreview();
           showToast(`Odômetro confirmado: ${estimated} km`);
         };
-        promptMsg.innerHTML = `⚠️ <b>Carro desligado ou sem leitura da ECU agora.</b> Pelas viagens gravadas, o odômetro estimado é <b>${estimated} km</b>. Confirme ou digite o valor exato do painel do seu Civic:`;
+        promptMsg.innerHTML = `⚠️ <b>Carro desligado ou sem leitura da ECU agora.</b> Pelas viagens gravadas, o odômetro estimado é <b>${estimated} km</b>. Confirme ou digite o valor exato do painel do veículo:`;
         statusEl.innerHTML = `🟡 Sem leitura ao vivo da ECU. Sugerido pelo histórico: <b>${estimated} km</b> (confirme ou edite abaixo).`;
       } else {
         btnSuggested.classList.add('hidden');
-        promptMsg.innerHTML = `⚠️ <b>Não foi possível pegar o valor do odômetro na ECU agora (carro desligado/desconectado).</b> Qual o valor atual do odômetro no painel do Civic? Digite no campo abaixo para registrar:`;
+        promptMsg.innerHTML = `⚠️ <b>Não foi possível pegar o valor do odômetro na ECU agora (carro desligado/desconectado).</b> Qual o valor atual do odômetro no painel do veículo? Digite no campo abaixo para registrar:`;
         statusEl.innerHTML = `🟡 Aguardando você informar o odômetro do painel abaixo.`;
       }
       statusEl.className = 'text-[11px] text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2';
@@ -2501,10 +2636,23 @@
         && typeof r.stft === 'number';
     }
 
-    // Calcula % de Gasolina Pura vs % de Álcool Anidro pela física estequiométrica do R18A1 (mapa base E25 + Sonda Wideband 0134 + STFT 0106)
+    // Calcula % de Gasolina Pura vs % de Álcool Anidro (delega ao módulo universal OpenObdFuelV3)
     function estimateFuelMixtureFromEcu(stft, lambdaReal = 1.0, lambdaCmd = 1.0, opts = {}) {
-      // No Honda R18A1 a gasolina (mapa base E25 = AFR 13.28), cada +1% de etanol exige ~+0.43% de pulso de injeção (STFT) para manter Lambda 1.000
       const base = (typeof getActiveVehicle === 'function' ? getActiveVehicle()?.stftBaseline : 0) || 0;
+      const fuelType = opts.fuelType || getVehicleRefuels()[0]?.fuelType || 'Gasolina Comum';
+      if (window.OpenObdFuelV3?.estimateFuelUniversal) {
+        return window.OpenObdFuelV3.estimateFuelUniversal({
+          stft,
+          ltft: opts.ltft ?? null,
+          ethanolSensorPct: opts.ethanolSensorPct ?? null,
+          fuelType,
+          baseline: base,
+          steadyCount: opts.steadyCount || 0,
+          iqr: opts.iqr ?? null,
+          idleCruiseDiff: opts.idleCruiseDiff ?? null,
+          confidenceOverride: opts.confidenceOverride || null
+        });
+      }
       const adjStft = (stft || 0) - base;
       const lamErrPct = ((lambdaReal - lambdaCmd) || 0) * 100;
       const effectiveTrim = opts.steadyMode ? adjStft : (adjStft + (lamErrPct * 0.8));
@@ -2555,8 +2703,12 @@
       return {
         gasPct, ethanolPct,
         stft: +(stft || 0).toFixed(1),
+        ltft: typeof opts.ltft === 'number' ? +opts.ltft.toFixed(1) : null,
+        totalTrim: +(stft || 0).toFixed(1),
+        adjTrim: +adjStft.toFixed(1),
         baseline: +base.toFixed(1),
         adjStft: +adjStft.toFixed(1),
+        source: 'STFT',
         confidence, steadyCount, iqr, idleCruiseDiff, vacuumLeakHint,
         qualityLabel, badgeClass, verdict, score
       };
@@ -2830,7 +2982,7 @@
       }
 
       // 1) Se conectado ao OBDII, tenta ler STFT (0106) + Wideband (0134) + Água (0105) + Loop (0103) ao vivo
-      if ((appState.mode === 'SERIAL' && appState.serialPort) || appState.mode === 'NATIVE_SPP') {
+      if ((appState.mode === 'SERIAL' && appState.serialPort) || appState.mode === 'NATIVE_SPP' || appState.mode === 'NATIVE_BLE') {
         const wasLive = appState.liveRunning;
         appState.diagBusy = true;
         await new Promise((r) => setTimeout(r, 200));
@@ -2955,6 +3107,7 @@
           : null;
         const avgScore = withScore.length ? (withScore.reduce((a, x) => a + x.qualityScore, 0) / withScore.length) : null;
         const latestConf = list.find((x) => x.confidence)?.confidence || null;
+        const latestSource = list.find((x) => x.fuelSource)?.fuelSource || null;
 
         // Comparativo entre os 2 últimos abastecimentos neste mesmo posto
         let changeHtml = '<div class="text-slate-400 text-[11px] mt-1">Faça pelo menos 2 abastecimentos neste posto para ver se o lote de combustível mudou.</div>';
@@ -2996,6 +3149,7 @@
                 ${avgDeltaStft !== null ? `<span class="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/40 font-bold text-[10px]">Δ STFT cruz.: ${avgDeltaStft > 0 ? '+' : ''}${avgDeltaStft}%</span>` : ''}
                 ${avgObdKml !== null ? `<span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold text-[10px]">${withObdKml.length ? 'OBD' : 'Bomba'}: ${avgObdKml.toFixed(2)} km/L</span>` : ''}
                 ${avgCostKm !== null ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-amber-200 border border-slate-700 font-bold text-[10px]">R$ ${avgCostKm.toFixed(2)}/km</span>` : ''}
+                ${latestSource ? `<span class="obd-station-badge">${formatFuelSourceLabel(latestSource)}</span>` : ''}
                 ${latestConf ? `<span class="px-2 py-0.5 rounded border font-bold text-[10px] ${confColor(latestConf)}">Conf.: ${latestConf}</span>` : ''}
               </div>
             </div>
@@ -3154,6 +3308,8 @@
       const postPurgeSteady = [];
       const postPurgeIdle = [];
       const postPurgeWarm = [];
+      const postPurgeLtft = [];
+      const postPurgeEthSensor = [];
       const allSteady = [];
       const allIdle = [];
       const allWarm = [];
@@ -3207,6 +3363,10 @@
               if (isWarm) postPurgeWarm.push(r.stft);
               if (isSteady) postPurgeSteady.push(r.stft);
               if (isIdle) postPurgeIdle.push(r.stft);
+              if (isWarm && typeof r.ltft === 'number' && !Number.isNaN(r.ltft)) postPurgeLtft.push(r.ltft);
+              if (typeof r.ethanolSensorPct === 'number' && !Number.isNaN(r.ethanolSensorPct) && r.ethanolSensorPct >= 0 && r.ethanolSensorPct <= 100) {
+                postPurgeEthSensor.push(r.ethanolSensorPct);
+              }
             }
           }
           prevRow = r;
@@ -3220,12 +3380,28 @@
       const idleMed = postPurgeIdle.length ? calcMedian(postPurgeIdle) : (allIdle.length ? calcMedian(allIdle) : null);
       const idleCruiseDiff = (idleMed !== null && steadyMed !== null) ? +(idleMed - steadyMed).toFixed(1) : null;
 
+      const repLtft = postPurgeLtft.length ? calcMedian(postPurgeLtft) : null;
+      const repEthSensor = postPurgeEthSensor.length >= 3 ? calcMedian(postPurgeEthSensor) : null;
+
       let mix = null;
       if (purgeUnlocked) {
-        if (postPurgeSteady.length >= 15 && steadyMed !== null && steadyTrim !== null) {
+        if (repEthSensor !== null) {
+          const repStft = postPurgeSteady.length ? (0.5 * steadyMed + 0.5 * steadyTrim) : (postPurgeWarm.length ? calcMedian(postPurgeWarm) : 0);
+          mix = estimateFuelMixtureFromEcu(repStft, 1.0, 1.0, {
+            steadyMode: true,
+            ltft: repLtft,
+            ethanolSensorPct: repEthSensor,
+            fuelType: ref.fuelType || 'Gasolina Comum',
+            steadyCount: postPurgeSteady.length,
+            iqr: steadyIqr,
+            idleCruiseDiff
+          });
+        } else if (postPurgeSteady.length >= 15 && steadyMed !== null && steadyTrim !== null) {
           const repStft = 0.5 * steadyMed + 0.5 * steadyTrim;
           mix = estimateFuelMixtureFromEcu(repStft, 1.0, 1.0, {
             steadyMode: true,
+            ltft: repLtft,
+            fuelType: ref.fuelType || 'Gasolina Comum',
             steadyCount: postPurgeSteady.length,
             iqr: steadyIqr,
             idleCruiseDiff
@@ -3235,6 +3411,8 @@
           const repStft = 0.5 * calcMedian(fallbackArr) + 0.5 * calcTrimmedMean(fallbackArr, 0.15);
           mix = estimateFuelMixtureFromEcu(repStft, 1.0, 1.0, {
             steadyMode: true,
+            ltft: repLtft,
+            fuelType: ref.fuelType || 'Gasolina Comum',
             steadyCount: postPurgeSteady.length,
             iqr: fallbackArr.length >= 4 ? calcIqr(fallbackArr) : null,
             idleCruiseDiff,
@@ -3253,8 +3431,16 @@
         const tankEthanolPct = mix.ethanolPct;
         const tankGasPct = mix.gasPct;
         if (prevEth !== null && vNew > 0) {
-          isolatedEthanolPct = Math.min(65, Math.max(18, Math.round(((vOld + vNew) * tankEthanolPct - vOld * prevEth) / vNew)));
-          isolatedGasPct = 100 - isolatedEthanolPct;
+          if (window.OpenObdFuelV3?.deconvolvePumpEthanol) {
+            const dec = window.OpenObdFuelV3.deconvolvePumpEthanol(vOld, vNew, tankEthanolPct, prevEth);
+            if (dec) {
+              isolatedEthanolPct = dec.isolatedEthanolPct;
+              isolatedGasPct = dec.isolatedGasPct;
+            }
+          } else {
+            isolatedEthanolPct = Math.min(65, Math.max(18, Math.round(((vOld + vNew) * tankEthanolPct - vOld * prevEth) / vNew)));
+            isolatedGasPct = 100 - isolatedEthanolPct;
+          }
         }
         ref.tankEthanolPct = tankEthanolPct;
         ref.tankGasPct = tankGasPct;
@@ -3263,6 +3449,8 @@
         ref.isolatedEthanolPct = isolatedEthanolPct;
         ref.isolatedGasPct = isolatedGasPct;
         ref.stftAvg = mix.stft;
+        ref.ltftAvg = mix.ltft;
+        ref.fuelSource = mix.source || 'STFT';
         ref.confidence = mix.confidence;
         ref.steadyCount = mix.steadyCount;
         ref.iqr = mix.iqr;
@@ -3278,6 +3466,8 @@
         delete ref.isolatedEthanolPct;
         delete ref.isolatedGasPct;
         delete ref.stftAvg;
+        delete ref.ltftAvg;
+        delete ref.fuelSource;
         delete ref.confidence;
         delete ref.steadyCount;
         delete ref.iqr;
@@ -3311,6 +3501,8 @@
         isolatedEthanolPct,
         isolatedGasPct,
         confidence: mix ? mix.confidence : null,
+        fuelSource: mix ? (mix.source || 'STFT') : null,
+        ltftAvg: mix ? mix.ltft : null,
         steadyCount: mix ? mix.steadyCount : postPurgeSteady.length,
         iqr: mix ? mix.iqr : steadyIqr,
         idleCruiseDiff,
@@ -3327,17 +3519,23 @@
       const vehRefs = getVehicleRefuels();
       const activeRef = vehRefs[0] || null;
 
-      // Mostra/esconde atalho da leva de 09/11
+      // Mostra/esconde atalho da leva de 09/11 (apenas para o veículo legado veh_civic_r18)
       const seedBox = document.getElementById('seedNov09Box');
       if (seedBox) {
+        const isCivicSeedVeh = getActiveVehicleId() === 'veh_civic_r18';
         const hasNov09 = vehRefs.some((r) => String(r.ts || '').startsWith('2026-11-09') || r.id === 'ref_20261109');
-        seedBox.classList.toggle('hidden', hasNov09);
+        seedBox.classList.toggle('hidden', !isCivicSeedVeh || hasNov09);
       }
+
+      const qsCard = document.getElementById('fuelQuickStartCard');
+      if (qsCard) qsCard.classList.toggle('hidden', localStorage.getItem('openobd_hide_quickstart') === '1');
 
       const subEl = document.getElementById('tankSpecSubtitle');
       if (subEl) {
         subEl.textContent = `Tanque ${cfg.tankLiters} L (${cfg.gaugeBars || 20} riscos) • Reserva ~${cfg.reserveLiters} L • Meta: abastecer com ${cfg.refuelTargetBars} riscos (~${barsToLiters(cfg.refuelTargetBars, cfg)} L).`;
       }
+      const fullLbl = document.getElementById('tankGaugeFullLabel');
+      if (fullLbl) fullLbl.textContent = `F (${cfg.tankLiters} L)`;
 
       // Consolida todas as levas em ordem cronológica (antiga → recente) para desconvolução correta
       const vehRefsAsc = [...vehRefs].sort((a, b) => new Date(a.ts) - new Date(b.ts));
@@ -3451,6 +3649,10 @@
                 <button type="button" onclick="openEditRefuelStationModal('${activeRef.id}')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 font-bold text-[10px]">
                   ✏️ Editar
                 </button>
+                <button type="button" onclick="shareStationReport('${activeRef.id}')" class="px-2 py-0.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-300 border border-cyan-500/40 font-bold text-[10px]">
+                  📤 Laudo
+                </button>
+                ${activeRef.fuelSource ? `<span class="obd-station-badge">${formatFuelSourceLabel(activeRef.fuelSource)}</span>` : ''}
               </div>
               <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-[10px]">
                 Colocou ${activeRef.liters.toFixed(1)} L (R$ ${activeRef.totalCost.toFixed(2)})
@@ -3526,6 +3728,31 @@
       updateRefuelDeltaPreview();
       renderStationClassifier();
 
+      const chartBox = document.getElementById('fuelEvolutionChartBox');
+      if (chartBox && window.OpenObdFuelV3?.renderFuelEvolutionSvg) {
+        chartBox.innerHTML = window.OpenObdFuelV3.renderFuelEvolutionSvg(vehRefs);
+      }
+
+      const gasRef = vehRefs.find((r) => !String(r.fuelType || '').toLowerCase().includes('etanol'));
+      const ethRef = vehRefs.find((r) => String(r.fuelType || '').toLowerCase().includes('etanol'));
+      const fgP = document.getElementById('flexGasPrice');
+      const feP = document.getElementById('flexEthPrice');
+      const fgK = document.getElementById('flexGasKml');
+      const feK = document.getElementById('flexEthKml');
+      if (fgP && !fgP.value && (gasRef?.pricePerLiter || lastRef?.pricePerLiter)) {
+        fgP.value = Number(gasRef?.pricePerLiter || lastRef.pricePerLiter).toFixed(2);
+      }
+      if (feP && !feP.value && ethRef?.pricePerLiter) {
+        feP.value = Number(ethRef.pricePerLiter).toFixed(2);
+      }
+      if (fgK && !fgK.value && (gasRef?.obdKml || gasRef?.pumpKml)) {
+        fgK.value = Number(gasRef.obdKml || gasRef.pumpKml).toFixed(1);
+      }
+      if (feK && !feK.value && (ethRef?.obdKml || ethRef?.pumpKml)) {
+        feK.value = Number(ethRef.obdKml || ethRef.pumpKml).toFixed(1);
+      }
+      renderFlexBreakEven();
+
       if (!vehRefs.length) {
         list.innerHTML = '<div class="text-slate-400 bg-slate-950 border border-slate-800 rounded-xl p-3">Nenhum abastecimento registrado ainda.</div>';
         return;
@@ -3550,6 +3777,7 @@
           </div>
           <div class="flex items-center gap-1.5">
             <button onclick="openEditRefuelStationModal('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 font-semibold text-xs">✏️ Editar</button>
+            <button onclick="shareStationReport('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-300 border border-cyan-500/40 font-semibold text-xs">📤 Laudo</button>
             <button onclick="scanFuelMixtureNow('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/40 font-semibold text-xs">🧪 Medir Mistura</button>
             <button onclick="deleteRefuel('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs">🗑️</button>
           </div>
@@ -3735,6 +3963,7 @@
       const activeBtn = document.querySelector(`.nav-tab-btn[data-tab="${targetId}"]`);
       if (activeBtn) activeBtn.className = 'nav-tab-btn py-2.5 text-[10px] sm:text-[11px] font-bold text-cyan-400 border-t-2 border-cyan-400';
       if (targetId === 'tab-map') renderLeafletRoute();
+      if (targetId === 'tab-electric') renderEngineHealthCard();
       if (targetId === 'tab-about' && typeof renderAboutChangelog === 'function') renderAboutChangelog();
     }
 
@@ -4760,6 +4989,17 @@
           return 'ERROR';
         }
       }
+      if (appState.mode === 'NATIVE_BLE') {
+        const native = getNativeBg();
+        if (!native) return 'DISCONNECTED';
+        try {
+          const res = await native.sendBleCommand({ command: cmd, timeoutMs });
+          return res?.response || 'ERROR';
+        } catch (e) {
+          addLog('ERR', e?.message || String(e));
+          return 'ERROR';
+        }
+      }
       return new Promise(async (resolve) => {
         appState.rxBuffer = '';
         const t = setTimeout(() => {
@@ -4789,6 +5029,7 @@
       const native = getNativeBg();
       if (native) {
         native.disconnectSpp?.().catch(() => {});
+        native.disconnectBle?.().catch(() => {});
         native.stopService?.().catch(() => {});
       }
       appState.liveRunning = false;
@@ -4959,6 +5200,65 @@
 
     async function connectBLE() {
       unlockSpeechSynthesis();
+      const native = getNativeBg();
+      if (native && typeof native.connectBle === 'function') {
+        if (appState.connecting) return showToast('Já está conectando, aguarde...');
+        appState.connecting = true;
+        try {
+          appState.liveRunning = false;
+          if (appState.mode === 'NATIVE_BLE') {
+            try { await native.disconnectBle?.(); } catch {}
+            appState.mode = 'DISCONNECTED';
+          }
+          try { await native.requestPermissions?.(); } catch {}
+          setConnBanner('connecting', '⏳ Procurando scanners OBD-II BLE próximos...');
+          const scanRes = await native.scanBleDevices();
+          const devices = Array.isArray(scanRes?.devices) ? scanRes.devices : [];
+          if (!devices.length) {
+            markDisconnected('🔴 Nenhum dispositivo BLE encontrado. Verifique se o scanner está ligado e próximo ao carro.');
+            return;
+          }
+          const savedMac = localStorage.getItem('openobd_last_ble_mac') || '';
+          const obdRe = /(obd|elm|v-?link|vgate|viecar|engie)/i;
+          const savedIdx = savedMac ? devices.findIndex((d) => d.address === savedMac) : -1;
+          const autoIdx = savedIdx >= 0 ? savedIdx : Math.max(0, devices.findIndex((d) => obdRe.test(d.name || '')));
+          let chosen = devices[autoIdx];
+          if (devices.length > 1 || savedIdx < 0) {
+            const lines = devices.map((d, i) => `${i + 1}. ${d.name || 'BLE'} (${d.address})${typeof d.rssi === 'number' ? ` • ${d.rssi} dBm` : ''}${d.address === savedMac ? ' [Salvo]' : ''}`).join('\n');
+            const pick = prompt(`Selecione o scanner OBD-II BLE (digite o número):\n${lines}`, String(autoIdx + 1));
+            if (pick === null) {
+              markDisconnected('Conexão BLE cancelada.');
+              return;
+            }
+            const idx = parseInt(pick, 10) - 1;
+            if (isNaN(idx) || idx < 0 || idx >= devices.length) {
+              markDisconnected('🔴 Número inválido. Tente conectar novamente.');
+              return;
+            }
+            chosen = devices[idx];
+          }
+          setConnBanner('connecting', `⏳ Conectando BLE em ${chosen.name || chosen.address}...`);
+          await native.connectBle({ address: chosen.address });
+          localStorage.setItem('openobd_last_ble_mac', chosen.address);
+          appState.mode = 'NATIVE_BLE';
+          startNativeBgService('Gravando telemetria BLE em 2º plano');
+          const chip = cleanElmText(await sendObdCommand('ATZ', 3500));
+          await sendObdCommand('ATE0', 2000);
+          document.getElementById('connStatusText').textContent = `BLE: ${chosen.name || 'OBDII'}`;
+          document.getElementById('connDot').className = 'w-2 h-2 rounded-full bg-blue-400';
+          document.getElementById('btnConnectSerial').textContent = '✅ BLE OK (Reconectar)';
+          setConnBanner('connected', `✅ Conectado via BLE nativo! (${chip && chip !== 'TIMEOUT' ? chip : (chosen.name || 'OBDII')})`);
+          showToast('Conectado via BLE nativo!');
+        } catch (e) {
+          addLog('ERR', e?.message || String(e));
+          markDisconnected('🔴 BLE nativo não conectou: ' + (e?.message || e));
+          return;
+        } finally {
+          appState.connecting = false;
+        }
+        startLiveMonitoring();
+        return;
+      }
       if (!('bluetooth' in navigator)) {
         if (IS_IOS) {
           setConnBanner('waiting', '🍎 Web Bluetooth não existe no Safari/Chrome do iPhone. Para scanner OBD-II BLE no iOS, abra este link no navegador gratuito Bluefy (App Store).');
@@ -5002,7 +5302,9 @@
       if (native) {
         appState.liveRunning = false;
         localStorage.removeItem('openobd_last_bt_mac');
+        localStorage.removeItem('openobd_last_ble_mac');
         try { await native.disconnectSpp?.(); } catch {}
+        try { await native.disconnectBle?.(); } catch {}
         markDisconnected('🔄 Scanner salvo removido. Toque em "Conectar OBDII" para escolher outro.');
         showToast('Dispositivo salvo limpo.');
         return;
@@ -5098,7 +5400,7 @@
           }
           appState.liveRunning = false;
           try { setLiveButtonUi(false); } catch {}
-          if (appState.mode === 'NATIVE_SPP') {
+          if (appState.mode === 'NATIVE_SPP' || appState.mode === 'NATIVE_BLE') {
             appState.mode = 'DISCONNECTED';
             document.getElementById('connStatusText').textContent = 'Desconectado';
             document.getElementById('connDot').className = 'w-2 h-2 rounded-full bg-rose-400';
@@ -5199,6 +5501,8 @@
           const rEvap = isPidSupported('012E') ? extractHexBytes(await sendObdCommand('012E 1', 1800), ['41', '2E']) : null;
           const rDist31 = isPidSupported('0131') ? extractHexBytes(await sendObdCommand('0131 1', 1800), ['41', '31']) : null;
           const rTank = isPidSupported('012F') ? extractHexBytes(await sendObdCommand('012F 1', 1500), ['41', '2F']) : null;
+          const rLtft = isPidSupported('0107') ? extractHexBytes(await sendObdCommand('0107 1', 1500), ['41', '07']) : null;
+          const rEth = isPidSupported('0152') ? extractHexBytes(await sendObdCommand('0152 1', 1500), ['41', '52']) : null;
 
           if (rCool?.length >= 1) m.coolant = rCool[0] - 40;
           if (rIat?.length >= 1) m.iat = rIat[0] - 40;
@@ -5221,6 +5525,8 @@
             localStorage.setItem('civic2007_last_0131_km', String(km31));
           }
           if (rTank?.length >= 1) m.tankPct = Math.round((rTank[0] * 100) / 255);
+          if (rLtft?.length >= 1) m.ltft = +(((rLtft[0] - 128) * 100) / 128).toFixed(1);
+          if (rEth?.length >= 1) m.ethanolSensorPct = +((rEth[0] * 100) / 255).toFixed(1);
           const tp = getVehicleThermalProfile();
           if (m.coolant >= tp.warnNearMax) {
             speakAlert('high_coolant', `Atenção! Temperatura da água em ${m.coolant} graus, próxima do limite máximo de ${tp.criticalMax} graus.`);
@@ -5412,7 +5718,7 @@
       const ecuReady = await initElmProtocol();
       const atrv = cleanElmText(await sendObdCommand('ATRV', 2500));
       if (!ecuReady) {
-        box.innerHTML = `<div class="col-span-2 bg-amber-500/15 border border-amber-500/40 text-amber-200 rounded-xl p-3">⚠️ Scanner conectado (Bateria Pino 16: <b>${atrv}</b>), mas a <b>ECU do Civic está desligada</b>. Gire a chave para a <b>Posição II (painel aceso)</b> ou ligue o motor.</div>`;
+        box.innerHTML = `<div class="col-span-2 bg-amber-500/15 border border-amber-500/40 text-amber-200 rounded-xl p-3">⚠️ Scanner conectado (Bateria Pino 16: <b>${atrv}</b>), mas a <b>ECU do veículo está desligada</b>. Gire a chave para a <b>Posição II (painel aceso)</b> ou ligue o motor.</div>`;
         appState.diagBusy = false;
         if (wasLive) startLiveMonitoring();
         return;
@@ -5553,7 +5859,7 @@
       );
     }
 
-    const APP_VERSION = '2.6.3';
+    const APP_VERSION = '3.0.0';
     const LOCAL_SCHEMA_VERSION = 2;
     let swRegistrationRef = null;
 
@@ -5566,6 +5872,7 @@
       if (!box) return;
 
       const fallback = [
+        { ver: 'v3.0.0', items: ['Onda 1: Super-Motor Universal de Combustível (STFT+LTFT PID 0107, Sensor Flex PID 0152, Etanol/Gasolina, Calculadora Flex, gráfico SVG e Laudo sem GPS)', 'Onda 2: APK Android Universal com Bluetooth Classic SPP + BLE GATT nativos e ícones/splash transparentes', 'Onda 3: Design System modular, Onboarding 3 passos e Painel Saúde do Motor (0–100)'] },
         { ver: 'v2.6.3', items: ['Selo passivo "2º Plano Nativo: Automático" no APK Android (sem conflito com música)', 'Detecção mais rápida de chave desligada e separação correta de viagens após desligar o carro (janela de 45s vs 3 min p/ Bluetooth)'] },
         { ver: 'v2.6.2', items: ['Ícone oficial do OpenOBD Pulse no Android (ícone adaptativo com fundo #0B0F17) e splash screen escura em todas as resoluções'] },
         { ver: 'v2.6.1', items: ['APK Android assinado com chave fixa (atualizações nativas instalam por cima sem perder dados)', 'Atualização unificada Android + iPhone: app carrega automaticamente a versão mais recente do GitHub Pages com cache offline'] },
@@ -5992,6 +6299,13 @@
       document.getElementById('btnReadOdoEcu').addEventListener('click', readOdometerForRefuel);
       document.getElementById('btnSaveRefuel').addEventListener('click', saveRefuelRecord);
       document.getElementById('btnScanFuelMixture').addEventListener('click', () => scanFuelMixtureNow());
+      document.getElementById('btnDismissQuickStart')?.addEventListener('click', () => {
+        localStorage.setItem('openobd_hide_quickstart', '1');
+        document.getElementById('fuelQuickStartCard')?.classList.add('hidden');
+      });
+      for (const flexId of ['flexGasPrice', 'flexEthPrice', 'flexGasKml', 'flexEthKml']) {
+        document.getElementById(flexId)?.addEventListener('input', renderFlexBreakEven);
+      }
       document.getElementById('btnCalibrateStftBaseline')?.addEventListener('click', () => {
         const veh = getActiveVehicle();
         if (!veh) return showToast('Nenhum veículo ativo.');

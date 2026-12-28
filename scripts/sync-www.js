@@ -15,6 +15,8 @@ const FILES_TO_COPY = [
   'icon-512.png',
 ];
 
+const DIRS_TO_COPY = ['design-system', 'src'];
+
 const indexSrc = path.join(ROOT, 'index.html');
 if (!fs.existsSync(indexSrc)) {
   console.error(`[sync-www] ERROR: Missing required file: ${indexSrc}`);
@@ -24,7 +26,7 @@ if (!fs.existsSync(indexSrc)) {
 fs.rmSync(WWW_DIR, { recursive: true, force: true });
 fs.mkdirSync(WWW_DIR, { recursive: true });
 
-let copiedCount = 0;
+let copiedFiles = 0;
 for (const file of FILES_TO_COPY) {
   const src = path.join(ROOT, file);
   const dest = path.join(WWW_DIR, file);
@@ -33,7 +35,19 @@ for (const file of FILES_TO_COPY) {
     continue;
   }
   fs.copyFileSync(src, dest);
-  copiedCount++;
+  copiedFiles++;
 }
 
-console.log(`[sync-www] Synced ${copiedCount} file(s) into www/`);
+let copiedDirs = 0;
+for (const dir of DIRS_TO_COPY) {
+  const src = path.join(ROOT, dir);
+  const dest = path.join(WWW_DIR, dir);
+  if (!fs.existsSync(src)) {
+    console.log(`[sync-www] Skipping absent directory: ${dir}/`);
+    continue;
+  }
+  fs.cpSync(src, dest, { recursive: true });
+  copiedDirs++;
+}
+
+console.log(`[sync-www] Synced ${copiedFiles} file(s) and ${copiedDirs} director(ies) into www/`);

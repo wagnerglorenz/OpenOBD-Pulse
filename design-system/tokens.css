@@ -1,0 +1,135 @@
+/* OpenOBD Pulse — Design System Tokens & Helpers (v3.0.0)
+ * Complementa classes Tailwind sem sobrescrevê-las.
+ */
+
+:root {
+  --obd-bg: #0b0f17;
+  --obd-surface: #0f172a;
+  --obd-surface-deep: #020617;
+  --obd-border: #1e293b;
+  --obd-text: #e2e8f0;
+  --obd-muted: #94a3b8;
+  --obd-cyan: #06b6d4;
+  --obd-emerald: #10b981;
+  --obd-amber: #f59e0b;
+  --obd-rose: #f43f5e;
+  --obd-purple: #a855f7;
+  --obd-radius-card: 1rem;
+  --obd-radius-pill: 9999px;
+  --obd-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.obd-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--obd-radius-pill);
+  border: 1px solid var(--obd-border);
+  background-color: var(--obd-surface-deep);
+  color: var(--obd-text);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.obd-pill--cyan {
+  color: #67e8f9;
+  border-color: rgba(6, 182, 212, 0.4);
+  background-color: rgba(6, 182, 212, 0.14);
+}
+
+.obd-pill--emerald {
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.4);
+  background-color: rgba(16, 185, 129, 0.14);
+}
+
+.obd-pill--amber {
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.4);
+  background-color: rgba(245, 158, 11, 0.14);
+}
+
+.obd-pill--rose {
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.4);
+  background-color: rgba(244, 63, 94, 0.14);
+}
+
+.obd-pill--purple {
+  color: #d8b4fe;
+  border-color: rgba(168, 85, 247, 0.4);
+  background-color: rgba(168, 85, 247, 0.14);
+}
+
+.obd-health-ring {
+  --score: 0;
+  --ring-color: var(--obd-emerald);
+  --ring-size: 5.5rem;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ring-size);
+  height: var(--ring-size);
+  border-radius: var(--obd-radius-pill);
+  background: conic-gradient(
+    var(--ring-color) calc(var(--score) * 1%),
+    var(--obd-border) calc(var(--score) * 1%)
+  );
+  flex-shrink: 0;
+}
+
+.obd-health-ring::before {
+  content: "";
+  position: absolute;
+  inset: 0.45rem;
+  border-radius: var(--obd-radius-pill);
+  background-color: var(--obd-surface-deep);
+  border: 1px solid var(--obd-border);
+}
+
+.obd-health-ring > * {
+  position: relative;
+  z-index: 1;
+}
+
+.obd-station-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--obd-radius-pill);
+  border: 1px solid rgba(6, 182, 212, 0.35);
+  background-color: rgba(2, 6, 23, 0.9);
+  color: var(--obd-text);
+  font-family: var(--obd-font-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.obd-quickstart {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.12), rgba(16, 185, 129, 0.08));
+  border: 1px solid rgba(6, 182, 212, 0.35);
+  border-radius: var(--obd-radius-card);
+  padding: 1rem;
+  color: var(--obd-text);
+}
+
+.obd-chart-wrap {
+  width: 100%;
+  background-color: var(--obd-surface-deep);
+  border: 1px solid var(--obd-border);
+  border-radius: calc(var(--obd-radius-card) - 0.25rem);
+  padding: 0.5rem;
+  overflow: hidden;
+}
+
+.obd-chart-wrap svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
