@@ -4,6 +4,15 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v2.6.0] - 2026-12-28
+### Adicionado & Melhorado
+- **Editor Completo de Abastecimento & Odômetro com Recálculo em Cascata (`index.html`)**: `#editRefuelStationModal` ampliado para editar posto, combustível, odômetro, data/hora local, litros, preço R$/L, total R$ (sincronização bidirecional), riscos antes e tanque cheio; `recalculateVehicleRefuelsCascade()` recalcula `deltaKm`, `pumpKml`, `costPerKm`, `lastKnownOdoKm` e `odoOffset` (pelo `PID 0131` mais próximo) ao editar ou excluir registros.
+- **Motor Químico v2 (`index.html`)**: Novos helpers estatísticos (`calcMedian`, `calcTrimmedMean`, `calcIqr`) e filtros de cruzeiro estável (`isSteadyCruiseFuelSample`) e marcha lenta quente (`isWarmIdleFuelSample`); `estimateFuelMixtureFromEcu` suporta `steadyMode` sem ruído de sonda transitória e entrega nível de confiança (`Alta`/`Média`/`Baixa`), IQR e alerta de possível entrada falsa de ar (`idleCruiseDiff > 6%`).
+- **Separação Automática de Levas, Purga `15 km / 1,5 L` & Desconvolução Parcial (`index.html`)**: `computeRefuelBatchStats` ancora sessões via `PID 0131` (com fallback por janela temporal sem duplicar sessões), exige purga de `15 km` ou `1,5 L` queimados (ou 3 viagens válidas com `>= 10 km`), estima o etanol **isolado do posto** descontando o resíduo da leva anterior e detecta automaticamente trocas de lote não lançadas (`#autoRefuelDetectBanner`).
+- **Ranking de Postos, Metodologia & SW (`index.html`, `sw.js`)**: `renderStationClassifier` exibe etanol isolado do posto, Δ STFT de cruzeiro, `km/L OBD`, `R$/km` e confiança; modal `ℹ️ Como calculamos` atualizado; cache do Service Worker atualizado para `openobd-pulse-v18`.
+
+---
+
 ## [v2.5.0] - 2026-12-28
 ### Adicionado & Corrigido
 - **Fim da Duplicação `"Partida do motor"` → `"Rota automática (movimento)"` (`index.html`)**: Ao entrar em movimento (`> 5 km/h` por 5s), a sessão inicial de partida agora é promovida no próprio registro em vez de abrir uma segunda viagem; removido o limite em memória de 50 sessões em `startNewSession` e adicionado o botão **`🧹 Mesclar partidas duplicadas`** (`mergeDuplicateStartSessions()`) em `📊 Custos`.

@@ -1,9 +1,9 @@
 {
-  "version": "2.5.0",
+  "version": "2.6.0",
   "minCompatibleVersion": "1.0.0",
   "schemaVersion": 2,
   "minCompatibleSchema": 1,
   "requiresReinstall": false,
   "downloadUrl": "https://wagnerglorenz.github.io/OpenOBD-Pulse/",
-  "notes": "Mesclagem de partidas duplicadas, Cut-Off/Eco/Shadow via PID 0145 (drive-by-wire), linha de base STFT por veículo, backup compacto completo, badge de km fora do registro (0131) e ponte nativa Android (Capacitor SPP/GPS/Serviço em 2º plano)."
+  "notes": "Editor completo de abastecimento/odômetro com recálculo em cascata, Motor Químico v2 (cruzeiro estável + mediana/média aparada + IQR + lenta vs. cruzeiro), purga 15 km / 1,5 L, desconvolução de tanque parcial, âncora PID 0131, detector de troca de lote e ranking de postos evoluído."
 }

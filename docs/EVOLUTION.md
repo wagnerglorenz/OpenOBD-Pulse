@@ -4,7 +4,7 @@ Linha do tempo consolidada das versões do **OpenOBD Pulse** (detalhes completos
 
 ---
 
-## Histórico de Versões (`v1.5.0` → `v2.5.0`)
+## Histórico de Versões (`v1.5.0` → `v2.6.0`)
 
 | Versão | Data | Principais Marcos |
 | --- | --- | --- |
@@ -20,6 +20,7 @@ Linha do tempo consolidada das versões do **OpenOBD Pulse** (detalhes completos
 | **v2.4.0** | 11/12/2026 | Edição do posto no dossiê/histórico (`✏️ Editar Posto`), modal informativo `ℹ️ Como calculamos`, limpeza automática da análise química ao reabastecer com carência de **3 viagens válidas (`>= 0,30 km`)** e correção de horário para abastecimento no dia atual. |
 | **v2.4.1** | 11/12/2026 | Correção de distância e tempo em 2º plano (`Haversine` sem truncar gaps `> 15s`), gravação direta no `watchPosition`, retomada de sessão em até 5 min contra corridas picotadas e aviso de pausa do áudio silencioso quando há música tocando. |
 | **v2.5.0** | 28/12/2026 | **Core + App Android Nativo (Capacitor)**: fim da duplicação de sessões `"Partida do motor"`, cut-off real via `PID 0145` (`relTps`) + `lambdaCmd >= 1.85` (corrigindo TPS em repouso de 14,1% do R18A1), baseline adaptativo de STFT, indicador `PID 0131`, backup compactado, script privacy-safe `scripts/analyze_backup.py` e **`OpenObdForegroundService`** (Bluetooth Classic SPP RFCOMM + GPS nativo em 2º plano real sem conflitar com Spotify/YouTube Music, com `START_NOT_STICKY` + `stopWithTask="true"` para encerrar tudo ao fechar o app). |
+| **v2.6.0** | 28/12/2026 | **Motor Químico v2 & Editor Completo em Cascata**: regime de cruzeiro estável (`>= 80°C`, `CL`, `λ 0,97–1,03`, `>= 20 km/h`, `1400–3000 RPM`, `load 18–55%`, `|ΔTPS| <= 1,5%`), estatística robusta (`mediana + média aparada 15%`), IQR/confiança e diagnóstico **Lenta vs. Cruzeiro** (alerta de vácuo `> +6,0%`); purga de **`15 km / 1,5 L`**; **desconvolução de tanque parcial** (tanque vs. bomba isolada); **âncora `PID 0131`** (`±24h`) para vínculo de levas; **detector automático de troca de lote** (`ΔSTFT >= 3,5%`); **editor completo de abastecimento/odômetro** com recálculo em cascata (`deltaKm`, `pumpKml`, `costPerKm`, `lastKnownOdoKm`, `odoOffset`); e ranking de postos evoluído + Motor Químico v2 em `scripts/analyze_backup.py`. |
 
 > Releases anteriores (`v0.1.0` a `v1.4.0`): MVP CAN 29-bit, PWA Android Web Serial SPP, abas fixas, Mapa Leaflet, rebranding OpenOBD Pulse com IndexedDB não destrutivo, rotas automáticas, diagnóstico elétrico, Mapa HUD tela cheia, isolamento multi-veículo, voz pt-BR, modo `📍 Só GPS` e Raio-X de gastos. Consulte [CHANGELOG.md](../CHANGELOG.md).
 
@@ -27,12 +28,12 @@ Linha do tempo consolidada das versões do **OpenOBD Pulse** (detalhes completos
 
 ## Roadmap (Próximas Releases)
 
-### Curto Prazo (`v2.5.x`)
+### Curto Prazo (`v2.6.x`)
 - Compilar, assinar e validar em uso real o APK Android gerado pelo workflow `build-android-apk.yml` no GitHub Releases.
 - Validar em trânsito: gravação contínua em 2º plano junto com Spotify/YouTube Music, notificação silenciosa com botão **⏹ Parar** e consumo **0%** ao deslizar o app para fora dos recentes.
-- Calibrar e validar o baseline adaptativo de STFT após tanque cheio completo no Honda Civic 2007 R18A1.
+- Calibrar e validar o baseline adaptativo de STFT após tanque cheio completo no Honda Civic 2007 R18A1 e acompanhar o diagnóstico Lenta vs. Cruzeiro.
 
-### Médio Prazo (`v2.6.x`)
+### Médio Prazo (`v2.7.x`)
 - Comparativo longitudinal entre postos/levas utilizando deltas relativos ao baseline adaptativo de cada veículo.
 - Métricas de cobertura real de odômetro (`dist_gravada / delta_PID_0131`) diretamente no painel de Saúde/Custos.
 - Modularização gradual do monolito `index.html` (extração de cálculos OBD/estequiométricos, persistência IndexedDB e camada de bridge Capacitor para módulos independentes e testáveis).

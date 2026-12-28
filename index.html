@@ -137,27 +137,27 @@
       </div>
 
       <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 space-y-2 leading-relaxed">
-        <div class="font-bold text-amber-300">2. Base Química &amp; Estequiométrica (Por que o cálculo funciona)</div>
+        <div class="font-bold text-amber-300">2. Motor Químico v2: Cruzeiro Estável, Estatística Robusta &amp; Desconvolução</div>
         <p class="text-[11px] text-slate-300">
-          • A <b>Gasolina Pura</b> (octanos) tem relação estequiométrica (AFR) de <b>14,7 : 1</b>.<br/>
-          • O <b>Etanol Anidro</b> misturado na bomba tem AFR de <b>9,0 : 1</b> (precisa de mais combustível para o mesmo volume de ar).<br/>
-          • No mapa base calibrado para gasolina brasileira (base E25–E27, AFR ~13,28 : 1), cada <b>+1% de etanol</b> na mistura exige cerca de <b>+0,43% a mais de pulso de injeção (STFT)</b> para manter a queima em λ = 1,000.
+          • A <b>Gasolina Pura</b> tem AFR <b>14,7:1</b> e o <b>Etanol Anidro</b> tem AFR <b>9,0:1</b>. Na base calibrada (E25–E27), cada <b>+1% de etanol</b> exige ~<b>+0,43%</b> a mais de correção <b>STFT</b>.<br/>
+          • <b>Filtro de Cruzeiro Estável:</b> usa apenas amostras com água <b>≥ 80°C</b>, <i>Closed Loop</i>, λ alvo entre <b>0,97–1,03</b>, velocidade <b>≥ 20 km/h</b>, <b>1400–3000 RPM</b>, carga <b>18–55%</b> e variação de borboleta <b>|ΔTPS| ≤ 1,5%</b> (eliminando ruído de transientes e cut-off).<br/>
+          • <b>Estatística Robusta:</b> combina <b>50% mediana + 50% média aparada (15%)</b> e mede a dispersão via <b>IQR</b> para classificar a confiança (<b>Alta</b>, <b>Média</b> ou <b>Baixa</b>). Também compara <b>Lenta vs. Cruzeiro</b>: se a lenta ficar &gt; 6% mais positiva, sinaliza possível entrada falsa de ar.<br/>
+          • <b>Desconvolução de Tanque Parcial:</b> quando você abastece com combustível anterior no fundo do tanque, isolamos a contribuição do posto novo.
         </p>
         <div class="bg-slate-900 border border-slate-800 rounded-lg p-2 mono text-[10px] text-cyan-300 space-y-1">
-          <div>Δλ% = (λ_real − λ_alvo) × 100</div>
-          <div>Trim_efetivo = STFT + (0,8 × Δλ%)</div>
-          <div>% Álcool = clamp(26,5 + (Trim_efetivo ÷ 0,43), 18%, 65%)</div>
-          <div>% Gasolina Pura = 100% − % Álcool</div>
+          <div>STFT_rep = 0,5 × mediana(STFT_cruz) + 0,5 × média_aparada15%(STFT_cruz)</div>
+          <div>% Álcool_tanque = clamp(26,5 + ((STFT_rep − base) ÷ 0,43), 18%, 65%)</div>
+          <div>E_posto = ((V_ant + V_novo) × E_tanque − V_ant × E_ant) ÷ V_novo</div>
         </div>
         <p class="text-[10px] text-slate-400">
-          Se o STFT ficar muito negativo (&lt; −8,5%), indica que a central está tirando combustível (possível excesso de hidrocarboneto pesado/solvente). Se subir muito (&gt; +4%), indica excesso de álcool anidro/hidratado na gasolina.
+          Se o STFT ajustado ficar muito negativo (&lt; −8,5%), indica excesso de hidrocarboneto pesado/solvente ou regulador. Se subir muito (&gt; +4%), indica excesso de álcool na gasolina.
         </p>
       </div>
 
       <div class="bg-slate-950 border border-amber-500/30 rounded-xl p-3 text-xs text-slate-200 space-y-1.5 leading-relaxed">
-        <div class="font-bold text-amber-300">3. Por que só libera após a 3ª viagem válida?</div>
+        <div class="font-bold text-amber-300">3. Por que existe a purga de 15 km ou 1,5 L após abastecer?</div>
         <p class="text-[11px] text-slate-300">
-          Ao abastecer, sempre fica um <b>restinho do combustível antigo no fundo do tanque</b> (cerca de 8,5 L a 10 L na reserva), além do combustível retido na tubulação e na flauta dos bicos. Nas primeiras saídas, os dois combustíveis se misturam e a ECU ainda está adaptando os ajustes de injeção. Aguardar <b>3 viagens válidas (≥ 0,30 km cada)</b> garante que o combustível novo predomine e evita falsos alarmes.
+          Ao abastecer, sempre fica combustível antigo na linha, na flauta e no fundo do tanque, enquanto a ECU readapta seus ajustes. Ignorar os primeiros <b>15 km ou 1,5 L queimados</b> (ou aguardar 3 viagens válidas somando ≥ 10 km) garante leitura limpa e evita falsos alarmes.
         </p>
       </div>
 
@@ -167,27 +167,73 @@
     </div>
   </div>
 
-  <!-- Modal de Edição de Posto / Último Abastecimento -->
-  <div id="editRefuelStationModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
-    <div class="card max-w-md w-full p-4 sm:p-5 space-y-3 border-amber-500/50 shadow-2xl">
+  <!-- Modal de Edição Completa de Abastecimento / Odômetro -->
+  <div id="editRefuelStationModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="card max-w-lg w-full p-4 sm:p-5 space-y-3 border-amber-500/50 shadow-2xl my-auto">
       <div class="flex items-center justify-between gap-2">
-        <div class="text-sm sm:text-base font-black text-amber-300">✏️ Editar Posto do Abastecimento</div>
+        <div class="text-sm sm:text-base font-black text-amber-300">✏️ Editar Abastecimento</div>
         <button id="btnCloseEditStationModal" type="button" class="text-slate-400 hover:text-white text-lg font-bold px-2 py-1">✕</button>
       </div>
       <input type="hidden" id="editRefuelIdInput" value="" />
       <div id="editRefuelContextLabel" class="text-[11px] text-slate-400 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5"></div>
       <div class="space-y-2.5 text-xs">
-        <div>
-          <label for="editStationNameInput" class="text-[10px] text-cyan-300 uppercase font-bold block">Nome do Posto</label>
-          <input id="editStationNameInput" list="knownStationsList" type="text" placeholder="Ex: Posto Ipiranga Centro..." class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold outline-none focus:border-cyan-400" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="editStationNameInput" class="text-[10px] text-cyan-300 uppercase font-bold block">Nome do Posto</label>
+            <input id="editStationNameInput" list="knownStationsList" type="text" placeholder="Ex: Posto Ipiranga Centro..." class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold outline-none focus:border-cyan-400" />
+          </div>
+          <div>
+            <label for="editStationFuelTypeSelect" class="text-[10px] text-slate-300 uppercase font-bold block">Bomba / Tipo</label>
+            <select id="editStationFuelTypeSelect" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold outline-none focus:border-cyan-400">
+              <option value="Gasolina Comum">Gasolina Comum</option>
+              <option value="Gasolina Aditivada">Gasolina Aditivada</option>
+              <option value="Gasolina Premium">Gasolina Premium / Podium</option>
+            </select>
+          </div>
         </div>
-        <div>
-          <label for="editStationFuelTypeSelect" class="text-[10px] text-slate-300 uppercase font-bold block">Bomba / Tipo de Combustível</label>
-          <select id="editStationFuelTypeSelect" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold outline-none focus:border-cyan-400">
-            <option value="Gasolina Comum">Gasolina Comum</option>
-            <option value="Gasolina Aditivada">Gasolina Aditivada</option>
-            <option value="Gasolina Premium">Gasolina Premium / Podium</option>
-          </select>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="editRefuelOdoInput" class="text-[10px] text-amber-300 uppercase font-bold block">Odômetro (km)</label>
+            <input id="editRefuelOdoInput" type="number" step="1" placeholder="Ex: 142500" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold mono outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label for="editRefuelDateTimeInput" class="text-[10px] text-emerald-300 uppercase font-bold block">Data / Hora</label>
+            <input id="editRefuelDateTimeInput" type="datetime-local" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold mono outline-none focus:border-emerald-400" />
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label for="editRefuelLitersInput" class="text-[10px] text-cyan-300 uppercase font-bold block">Litros (L)</label>
+            <input id="editRefuelLitersInput" type="number" step="0.01" placeholder="Ex: 21.00" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white font-bold mono outline-none focus:border-cyan-400" />
+          </div>
+          <div>
+            <label for="editRefuelPriceInput" class="text-[10px] text-slate-300 uppercase font-bold block">Preço (R$/L)</label>
+            <input id="editRefuelPriceInput" type="number" step="0.01" placeholder="Ex: 6.15" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-emerald-300 font-bold mono outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label for="editRefuelTotalInput" class="text-[10px] text-purple-300 uppercase font-bold block">Total (R$)</label>
+            <input id="editRefuelTotalInput" type="number" step="0.01" placeholder="Ex: 150.00" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-purple-300 font-bold mono outline-none focus:border-purple-400" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
+          <div>
+            <label for="editRefuelPreBarsSelect" class="text-[10px] text-amber-300 uppercase font-bold block">Riscos antes de abastecer</label>
+            <select id="editRefuelPreBarsSelect" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-amber-300 font-bold outline-none focus:border-amber-400">
+              <option value="2">2 riscos</option>
+              <option value="2.5">2,5 riscos (2–3)</option>
+              <option value="3">3 riscos</option>
+              <option value="4">4 riscos</option>
+              <option value="5">5 riscos</option>
+              <option value="8">8 riscos</option>
+              <option value="10">10 riscos</option>
+              <option value="12">12 riscos</option>
+              <option value="15">15 riscos</option>
+            </select>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer pt-3 sm:pt-4">
+            <input id="editRefuelFullTankCheck" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
+            <span>Tanque cheio (até a boca)</span>
+          </label>
         </div>
       </div>
       <div class="flex items-center justify-end gap-2 pt-2">
@@ -772,6 +818,14 @@
         <button type="button" id="btnSubTabHistory" onclick="switchRefuelSubTab('history')" class="py-2 rounded-lg font-semibold text-slate-400 hover:text-white">🏆 Postos &amp; Levas</button>
       </div>
 
+      <!-- Detector Automático de Possível Abastecimento Não Registrado -->
+      <div id="autoRefuelDetectBanner" class="hidden card p-3 border-amber-500/50 bg-amber-950/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id="autoRefuelDetectText" class="text-amber-100 leading-relaxed"></div>
+        <button id="btnAutoRefuelRegister" type="button" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shrink-0">
+          ⛽ Registrar Agora
+        </button>
+      </div>
+
       <!-- SUB-ABA 1: LEVA DE COMBUSTÍVEL ATUAL & MEDIDOR DE TANQUE CALIBRÁVEL -->
       <div id="refuelSubBatch" class="space-y-3">
         <!-- Atalho 1-Toque para o Abastecimento de 09/11 (21L / R$ 150) se ainda não existir -->
@@ -876,7 +930,7 @@
                   ℹ️ Como calculamos
                 </button>
               </div>
-              <p class="text-[10px] text-slate-400">Todas as viagens desde o último abastecimento são acumuladas nesta leva. A análise química libera após a 3ª viagem válida.</p>
+              <p class="text-[10px] text-slate-400">Levas ancoradas por <b>PID 0131</b> (odômetro real). Análise química libera após purga de <b>15 km ou 1,5 L</b> (ou 3 viagens válidas com ≥ 10 km).</p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <button id="btnCalibrateStftBaseline" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 font-bold text-xs" title="Usar o STFT médio da leva atual como referência para comparar futuros postos">
@@ -1125,7 +1179,7 @@
           <div id="terminalOutput" class="mt-2 h-32 overflow-y-auto mono text-[10px] space-y-1 text-slate-300"></div>
           <div class="mt-2 pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <button id="btnCheckUpdateManual" type="button" class="px-2.5 py-1.5 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/40 text-[11px] font-semibold">
-              🔄 Verificar Atualização (<span id="appVersionBadge">v2.5.0</span>)
+              🔄 Verificar Atualização (<span id="appVersionBadge">v2.6.0</span>)
             </button>
             <button id="btnResetVehicles" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 text-[11px] font-semibold">
               🔄 Resetar veículos e configuração inicial
@@ -1143,7 +1197,7 @@
             <img src="./icon.svg" class="w-11 h-11 rounded-xl border border-slate-700" alt="OpenOBD Pulse" />
             <div>
               <h2 class="text-base font-black text-white">OPEN<span class="text-cyan-400">OBD</span> <span class="text-emerald-400">PULSE</span></h2>
-              <p class="text-xs text-emerald-300 font-bold">Versão instalada: <span id="aboutAppVersion">v2.5.0</span></p>
+              <p class="text-xs text-emerald-300 font-bold">Versão instalada: <span id="aboutAppVersion">v2.6.0</span></p>
             </div>
           </div>
           <button id="btnCheckUpdateAbout" type="button" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs">
@@ -2388,17 +2442,76 @@
       odoInput.focus();
     }
 
+    function calcMedian(arr) {
+      if (!arr || !arr.length) return null;
+      const s = [...arr].sort((a, b) => a - b);
+      const mid = Math.floor(s.length / 2);
+      return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+    }
+
+    function calcTrimmedMean(arr, trimFrac = 0.15) {
+      if (!arr || !arr.length) return null;
+      const s = [...arr].sort((a, b) => a - b);
+      const k = Math.min(Math.floor(s.length * trimFrac), Math.floor((s.length - 1) / 2));
+      const slice = s.slice(k, s.length - k);
+      if (!slice.length) return s[Math.floor(s.length / 2)];
+      return slice.reduce((a, v) => a + v, 0) / slice.length;
+    }
+
+    function calcIqr(arr) {
+      if (!arr || arr.length < 4) return null;
+      const s = [...arr].sort((a, b) => a - b);
+      const q = (p) => {
+        const pos = (s.length - 1) * p;
+        const base = Math.floor(pos);
+        const rest = pos - base;
+        return s[base + 1] !== undefined ? s[base] + rest * (s[base + 1] - s[base]) : s[base];
+      };
+      return q(0.75) - q(0.25);
+    }
+
+    function isSteadyCruiseFuelSample(r, prev) {
+      if (!r) return false;
+      const lamC = r.lambdaCmd ?? 0;
+      return (r.coolant || 0) >= 80
+        && r.fuelSys === 'Closed Loop'
+        && lamC >= 0.97 && lamC <= 1.03
+        && (r.speed || 0) >= 20
+        && (r.rpm || 0) >= 1400 && (r.rpm || 0) <= 3000
+        && (r.load || 0) >= 18 && (r.load || 0) <= 55
+        && typeof r.stft === 'number'
+        && Math.abs((r.tps || 0) - (prev?.tps ?? r.tps ?? 0)) <= 1.5;
+    }
+
+    function isWarmIdleFuelSample(r) {
+      if (!r) return false;
+      const lamC = r.lambdaCmd ?? 0;
+      return (r.coolant || 0) >= 80
+        && r.fuelSys === 'Closed Loop'
+        && lamC >= 0.97 && lamC <= 1.03
+        && (r.speed || 0) <= 2
+        && (r.rpm || 0) >= 550 && (r.rpm || 0) <= 980
+        && typeof r.stft === 'number';
+    }
+
     // Calcula % de Gasolina Pura vs % de Álcool Anidro pela física estequiométrica do R18A1 (mapa base E25 + Sonda Wideband 0134 + STFT 0106)
-    function estimateFuelMixtureFromEcu(stft, lambdaReal = 1.0, lambdaCmd = 1.0) {
+    function estimateFuelMixtureFromEcu(stft, lambdaReal = 1.0, lambdaCmd = 1.0, opts = {}) {
       // No Honda R18A1 a gasolina (mapa base E25 = AFR 13.28), cada +1% de etanol exige ~+0.43% de pulso de injeção (STFT) para manter Lambda 1.000
       const base = (typeof getActiveVehicle === 'function' ? getActiveVehicle()?.stftBaseline : 0) || 0;
       const adjStft = (stft || 0) - base;
       const lamErrPct = ((lambdaReal - lambdaCmd) || 0) * 100;
-      const effectiveTrim = adjStft + (lamErrPct * 0.8);
+      const effectiveTrim = opts.steadyMode ? adjStft : (adjStft + (lamErrPct * 0.8));
       const rawEth = 26.5 + (effectiveTrim / 0.43);
       const ethanolPct = Math.min(65, Math.max(18, Math.round(rawEth)));
       const gasPct = 100 - ethanolPct;
       const baseNote = base !== 0 ? ` (ref. calibrada: ${base > 0 ? '+' : ''}${base.toFixed(1)}%)` : '';
+      const steadyCount = opts.steadyCount || 0;
+      const iqr = typeof opts.iqr === 'number' ? +opts.iqr.toFixed(1) : null;
+      const idleCruiseDiff = typeof opts.idleCruiseDiff === 'number' ? +opts.idleCruiseDiff.toFixed(1) : null;
+      const confidence = opts.confidenceOverride
+        ? opts.confidenceOverride
+        : (steadyCount >= 150 && (iqr === null || iqr <= 9)) ? 'Alta' : (steadyCount >= 40 ? 'Média' : 'Baixa');
+      const vacuumLeakHint = idleCruiseDiff !== null && idleCruiseDiff > 6.0;
 
       let qualityLabel = 'Padrão RS (E30–E32)';
       let badgeClass = 'px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px]';
@@ -2432,11 +2545,20 @@
         score = 3.5;
       }
 
-      return { gasPct, ethanolPct, stft: +(stft || 0).toFixed(1), baseline: +base.toFixed(1), adjStft: +adjStft.toFixed(1), qualityLabel, badgeClass, verdict, score };
+      return {
+        gasPct, ethanolPct,
+        stft: +(stft || 0).toFixed(1),
+        baseline: +base.toFixed(1),
+        adjStft: +adjStft.toFixed(1),
+        confidence, steadyCount, iqr, idleCruiseDiff, vacuumLeakHint,
+        qualityLabel, badgeClass, verdict, score
+      };
     }
 
     const MIN_TRIP_KM_FOR_FUEL = 0.30;
     const REQUIRED_TRIPS_FOR_FUEL_ANALYSIS = 3;
+    const PURGE_KM_FOR_FUEL = 15;
+    const PURGE_LITERS_FOR_FUEL = 1.5;
 
     function getLocalDateIso(d = new Date()) {
       const y = d.getFullYear();
@@ -2464,6 +2586,63 @@
       dl.innerHTML = names.map((n) => `<option value="${n.replace(/"/g, '&quot;')}"></option>`).join('');
     }
 
+    function toLocalDateTimeInputValue(iso) {
+      const d = iso ? new Date(iso) : new Date();
+      if (isNaN(d.getTime())) return '';
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function recalculateVehicleRefuelsCascade() {
+      const cfg = getVehicleTankConfig();
+      const vehRefs = getVehicleRefuels().sort((a, b) => new Date(a.ts) - new Date(b.ts));
+      let prev = null;
+      for (const rec of vehRefs) {
+        const d = new Date(rec.ts);
+        if (!isNaN(d.getTime())) rec.label = d.toLocaleString('pt-BR');
+        rec.preTankLiters = barsToLiters(rec.preTankBars ?? cfg.refuelTargetBars, cfg);
+        if (prev && (rec.odoKm || 0) > 0 && (prev.odoKm || 0) > 0 && rec.odoKm > prev.odoKm) {
+          rec.deltaKm = +(rec.odoKm - prev.odoKm).toFixed(1);
+          rec.pumpKml = rec.liters > 0 ? +(rec.deltaKm / rec.liters).toFixed(2) : null;
+          rec.costPerKm = rec.totalCost > 0 ? +(rec.totalCost / rec.deltaKm).toFixed(2) : null;
+        } else {
+          rec.deltaKm = null;
+          rec.pumpKml = null;
+          rec.costPerKm = null;
+        }
+        prev = rec;
+      }
+
+      const newestWithOdo = [...vehRefs].reverse().find((r) => (r.odoKm || 0) > 0) || null;
+      if (newestWithOdo) {
+        appState.lastKnownOdoKm = newestWithOdo.odoKm;
+        localStorage.setItem('civic2007_last_known_odo', String(newestWithOdo.odoKm));
+
+        const targetMs = new Date(newestWithOdo.ts).getTime();
+        let bestDeltaMs = Infinity;
+        let nearestEcu0131 = null;
+        for (const s of getVehicleSessions()) {
+          for (const row of (s.rows || [])) {
+            if (typeof row.ecuDist0131 !== 'number' || !row.ts) continue;
+            const rowMs = new Date(row.ts).getTime();
+            if (isNaN(rowMs)) continue;
+            const diff = Math.abs(rowMs - targetMs);
+            if (diff < bestDeltaMs) {
+              bestDeltaMs = diff;
+              nearestEcu0131 = row.ecuDist0131;
+            }
+          }
+        }
+        if (nearestEcu0131 !== null) {
+          appState.odoOffset = Math.round(newestWithOdo.odoKm - nearestEcu0131);
+          localStorage.setItem('civic2007_odo_offset', String(appState.odoOffset));
+        }
+      }
+
+      appState.refuels.sort((a, b) => new Date(b.ts) - new Date(a.ts));
+      saveRefuels();
+    }
+
     window.openEditRefuelStationModal = (refId = null) => {
       const vehRefs = getVehicleRefuels();
       const rec = refId ? appState.refuels.find((x) => x.id === refId) : vehRefs[0];
@@ -2472,9 +2651,29 @@
       document.getElementById('editRefuelIdInput').value = rec.id;
       document.getElementById('editStationNameInput').value = rec.stationName || 'Meu Posto Padrão';
       document.getElementById('editStationFuelTypeSelect').value = rec.fuelType || 'Gasolina Comum';
+      const odoEl = document.getElementById('editRefuelOdoInput');
+      if (odoEl) odoEl.value = (rec.odoKm || 0) > 0 ? Math.round(rec.odoKm) : '';
+      const dtEl = document.getElementById('editRefuelDateTimeInput');
+      if (dtEl) dtEl.value = toLocalDateTimeInputValue(rec.ts);
+      const litEl = document.getElementById('editRefuelLitersInput');
+      if (litEl) litEl.value = (rec.liters || 0) > 0 ? Number(rec.liters).toFixed(2) : '';
+      const prcEl = document.getElementById('editRefuelPriceInput');
+      if (prcEl) prcEl.value = (rec.pricePerLiter || 0) > 0 ? Number(rec.pricePerLiter).toFixed(2) : '';
+      const totEl = document.getElementById('editRefuelTotalInput');
+      if (totEl) totEl.value = (rec.totalCost || 0) > 0 ? Number(rec.totalCost).toFixed(2) : '';
+      const preEl = document.getElementById('editRefuelPreBarsSelect');
+      if (preEl) {
+        const opts = [...preEl.options].map((o) => parseFloat(o.value));
+        const target = parseFloat(rec.preTankBars ?? 2.5);
+        const closest = opts.reduce((a, b) => Math.abs(b - target) < Math.abs(a - target) ? b : a, opts[0]);
+        preEl.value = String(closest);
+      }
+      const fullEl = document.getElementById('editRefuelFullTankCheck');
+      if (fullEl) fullEl.checked = Boolean(rec.fullTank);
+
       const ctx = document.getElementById('editRefuelContextLabel');
       if (ctx) {
-        ctx.innerHTML = `Abastecimento de <b>${(rec.label || '').slice(0, 16)}</b> • <b>${Number(rec.liters || 0).toFixed(1)} L</b> (R$ ${Number(rec.totalCost || 0).toFixed(2)})`;
+        ctx.innerHTML = `Editando registro de <b>${(rec.label || '').slice(0, 16)}</b> • <b>${Number(rec.liters || 0).toFixed(2)} L</b> • Ao salvar, médias e odômetro serão recalculados em cascata.`;
       }
       document.getElementById('editRefuelStationModal')?.classList.remove('hidden');
       setTimeout(() => document.getElementById('editStationNameInput')?.focus(), 50);
@@ -2488,24 +2687,57 @@
       const refId = document.getElementById('editRefuelIdInput')?.value;
       const rec = appState.refuels.find((x) => x.id === refId);
       if (!rec) return closeEditRefuelStationModal();
+
       const newStation = (document.getElementById('editStationNameInput')?.value || '').trim() || 'Meu Posto Padrão';
       const newFuelType = document.getElementById('editStationFuelTypeSelect')?.value || rec.fuelType || 'Gasolina Comum';
+      const odoRaw = parseFloat(document.getElementById('editRefuelOdoInput')?.value || '');
+      const dtVal = document.getElementById('editRefuelDateTimeInput')?.value || '';
+      let liters = parseFloat(document.getElementById('editRefuelLitersInput')?.value || '');
+      let pricePerLiter = parseFloat(document.getElementById('editRefuelPriceInput')?.value || '');
+      let totalCost = parseFloat(document.getElementById('editRefuelTotalInput')?.value || '');
+      const preTankBars = parseFloat(document.getElementById('editRefuelPreBarsSelect')?.value || '2.5') || 2.5;
+      const fullTank = Boolean(document.getElementById('editRefuelFullTankCheck')?.checked);
+
+      if ((!liters || liters <= 0) && totalCost > 0 && pricePerLiter > 0) liters = +(totalCost / pricePerLiter).toFixed(2);
+      if ((!totalCost || totalCost <= 0) && liters > 0 && pricePerLiter > 0) totalCost = +(liters * pricePerLiter).toFixed(2);
+      if ((!pricePerLiter || pricePerLiter <= 0) && totalCost > 0 && liters > 0) pricePerLiter = +(totalCost / liters).toFixed(2);
+
+      if (!liters || liters <= 0 || !pricePerLiter || pricePerLiter <= 0 || !totalCost || totalCost <= 0) {
+        return showToast('Informe Litros, Preço (R$/L) ou Total (R$) válidos.');
+      }
+
       rec.stationName = newStation;
       rec.fuelType = newFuelType;
+      rec.odoKm = (!isNaN(odoRaw) && odoRaw >= 0) ? Math.round(odoRaw) : 0;
+      if (dtVal) {
+        const parsed = new Date(dtVal);
+        if (!isNaN(parsed.getTime())) rec.ts = parsed.toISOString();
+      }
+      rec.liters = +liters.toFixed(2);
+      rec.pricePerLiter = +pricePerLiter.toFixed(2);
+      rec.totalCost = +totalCost.toFixed(2);
+      rec.preTankBars = preTankBars;
+      rec.fullTank = fullTank;
+
+      recalculateVehicleRefuelsCascade();
 
       const latestVehRef = getVehicleRefuels()[0];
       if (latestVehRef && latestVehRef.id === rec.id) {
         localStorage.setItem('civic2007_last_station', newStation);
         localStorage.setItem('civic2007_last_fuel_type', newFuelType);
+        localStorage.setItem('civic2007_fuel_price', rec.pricePerLiter.toFixed(2));
         const stInput = document.getElementById('refuelStationInput');
         if (stInput) stInput.value = newStation;
         const ftSel = document.getElementById('refuelFuelTypeSelect');
         if (ftSel) ftSel.value = newFuelType;
+        const pIn = document.getElementById('fuelPriceInput');
+        if (pIn) pIn.value = rec.pricePerLiter.toFixed(2);
+        const rpIn = document.getElementById('refuelPriceInput');
+        if (rpIn) rpIn.value = rec.pricePerLiter.toFixed(2);
       }
 
-      saveRefuels();
       closeEditRefuelStationModal();
-      showToast(`✅ Posto salvo: ${newStation}`);
+      showToast(`✅ Abastecimento atualizado e recalculado: ${newStation}`);
     }
 
     function resetMixtureUiBox(validTripsCount = 0, requiredTrips = REQUIRED_TRIPS_FOR_FUEL_ANALYSIS, hasActiveRef = true) {
@@ -2528,11 +2760,11 @@
       gasBar.style.width = '0%';
       ethBar.style.width = '0%';
       tech.innerHTML = hasActiveRef
-        ? `⏳ <b>Análise limpa após o abastecimento (${validTripsCount}/${requiredTrips} viagens válidas ≥ ${MIN_TRIP_KM_FOR_FUEL.toFixed(2).replace('.', ',')} km).</b> Como sempre fica um restinho de combustível no fundo do tanque e na linha, a leitura é liberada somente após a ${requiredTrips}ª viagem.`
+        ? `⏳ <b>Purga pós-abastecimento em andamento (${validTripsCount} viagem(ns) válida(s)).</b> A leitura libera após rodar <b>${PURGE_KM_FOR_FUEL} km</b> ou queimar <b>${PURGE_LITERS_FOR_FUEL.toFixed(1).replace('.', ',')} L</b> (ou 3 viagens válidas com ≥ 10 km) para eliminar o combustível residual.`
         : 'Registre um abastecimento para iniciar a análise da nova leva.';
     }
 
-    function updateMixtureUiBox(mix, sourceText) {
+    function updateMixtureUiBox(mix, sourceText, extraInfo = {}) {
       const gasLbl = document.getElementById('mixGasLabel');
       const ethLbl = document.getElementById('mixEthLabel');
       const badge = document.getElementById('mixBadge');
@@ -2541,16 +2773,27 @@
       const tech = document.getElementById('mixTechDetails');
       if (!gasLbl) return;
 
-      gasLbl.textContent = `⛽ Gasolina Pura: ~${mix.gasPct}%`;
+      const hasIso = typeof extraInfo.isolatedEthanolPct === 'number';
+      gasLbl.textContent = hasIso
+        ? `⛽ Tanque: ~${mix.gasPct}% (Posto: ~${extraInfo.isolatedGasPct}%)`
+        : `⛽ Gasolina Pura: ~${mix.gasPct}%`;
       gasLbl.className = 'text-emerald-300';
-      ethLbl.textContent = `🌱 Álcool Anidro: ~${mix.ethanolPct}%`;
+      ethLbl.textContent = hasIso
+        ? `🌱 Álcool: ~${mix.ethanolPct}% (Posto: ~${extraInfo.isolatedEthanolPct}%)`
+        : `🌱 Álcool Anidro: ~${mix.ethanolPct}%`;
       ethLbl.className = 'text-sky-300';
-      badge.textContent = mix.qualityLabel;
+      badge.textContent = mix.confidence ? `${mix.qualityLabel} • Conf. ${mix.confidence}` : mix.qualityLabel;
       badge.className = mix.badgeClass;
       gasBar.style.width = `${mix.gasPct}%`;
       ethBar.style.width = `${mix.ethanolPct}%`;
       const baseTxt = mix.baseline ? ` (ajustado ${mix.adjStft > 0 ? '+' : ''}${mix.adjStft}% • base ${mix.baseline > 0 ? '+' : ''}${mix.baseline}%)` : '';
-      tech.innerHTML = `<b>${sourceText}</b> • Correção STFT: <b>${mix.stft > 0 ? '+' : ''}${mix.stft}%</b>${baseTxt} → ${mix.verdict}`;
+      const iqrTxt = mix.iqr !== null && mix.iqr !== undefined ? ` • IQR: ${mix.iqr.toFixed(1)}% (${mix.steadyCount} pts cruzeiro)` : '';
+      const leakTxt = mix.idleCruiseDiff !== null && mix.idleCruiseDiff !== undefined
+        ? (mix.vacuumLeakHint
+          ? ` • <span class="text-amber-300 font-bold">⚠️ Lenta vs. Cruzeiro: ${mix.idleCruiseDiff > 0 ? '+' : ''}${mix.idleCruiseDiff.toFixed(1)}% (possível entrada falsa de ar)</span>`
+          : ` • Lenta vs. Cruzeiro: ${mix.idleCruiseDiff > 0 ? '+' : ''}${mix.idleCruiseDiff.toFixed(1)}%`)
+        : '';
+      tech.innerHTML = `<b>${sourceText}</b> • STFT: <b>${mix.stft > 0 ? '+' : ''}${mix.stft}%</b>${baseTxt}${iqrTxt}${leakTxt} → ${mix.verdict}`;
     }
 
     // Mede a mistura na ECU ao vivo ou pelas amostras quentes (Closed Loop) após o abastecimento
@@ -2562,11 +2805,19 @@
 
       if (targetRef) {
         const idx = vehRefs.findIndex((x) => x.id === targetRef.id);
-        const newerTs = idx > 0 ? vehRefs[idx - 1].ts : null;
-        const stats = computeRefuelBatchStats(targetRef, newerTs);
-        const validCount = stats?.report?.validTripsCount ?? 0;
-        if (validCount < REQUIRED_TRIPS_FOR_FUEL_ANALYSIS) {
-          showToast(`⏳ Aguarde a ${REQUIRED_TRIPS_FOR_FUEL_ANALYSIS}ª viagem válida (${validCount}/${REQUIRED_TRIPS_FOR_FUEL_ANALYSIS}) para evitar mistura com o resto do tanque anterior.`);
+        const nextRef = idx > 0 ? vehRefs[idx - 1] : null;
+        const prevRef = idx < vehRefs.length - 1 ? vehRefs[idx + 1] : null;
+        const stats = computeRefuelBatchStats(targetRef, nextRef, prevRef);
+        if (!stats?.report?.analysisUnlocked) {
+          const pKm = stats?.report?.purgeProgressKm ?? 0;
+          const pL = stats?.report?.purgeProgressLiters ?? 0;
+          showToast(`⏳ Purga em andamento (${pKm}/${PURGE_KM_FOR_FUEL} km • ${pL.toFixed(2)}/${PURGE_LITERS_FOR_FUEL.toFixed(1)} L) para evitar mistura residual.`);
+          return;
+        }
+        if (stats.mix) {
+          updateMixtureUiBox(stats.mix, `Motor Quente (${stats.mix.steadyCount} pts cruzeiro estável)`, stats.report);
+          saveRefuels();
+          showToast(`Mistura analisada: ${stats.mix.gasPct}% Gasolina / ${stats.mix.ethanolPct}% Álcool (${stats.mix.confidence})`);
           return;
         }
       }
@@ -2656,44 +2907,68 @@
     function renderStationClassifier() {
       const box = document.getElementById('stationClassifierBox');
       if (!box) return;
-      if (!appState.refuels.length) {
+      const vehRefs = getVehicleRefuels();
+      if (!vehRefs.length) {
         box.innerHTML = '<div class="text-slate-400">Registre seus abastecimentos com o nome do posto para o app classificar a qualidade e mostrar se a mistura de gasolina/álcool está mudando entre um abastecimento e outro.</div>';
         return;
       }
 
+      const stftBase = (getActiveVehicle()?.stftBaseline) || 0;
       const byStation = {};
-      for (const r of appState.refuels) {
+      for (const r of vehRefs) {
         const st = (r.stationName || 'Meu Posto Padrão').trim();
         if (!byStation[st]) byStation[st] = [];
         byStation[st].push(r);
       }
 
+      const confColor = (c) => c === 'Alta'
+        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+        : c === 'Média'
+          ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+          : 'bg-slate-800 text-slate-300 border-slate-700';
+
       box.innerHTML = Object.keys(byStation).map((stName) => {
         const list = byStation[stName]; // ordenado do mais recente para o mais antigo
-        const withMix = list.filter((x) => typeof x.ethanolPct === 'number');
-        const withKml = list.filter((x) => x.pumpKml > 0);
-        const avgEth = withMix.length ? Math.round(withMix.reduce((a, x) => a + x.ethanolPct, 0) / withMix.length) : null;
-        const avgGas = avgEth !== null ? (100 - avgEth) : null;
-        const avgKml = withKml.length ? (withKml.reduce((a, x) => a + x.pumpKml, 0) / withKml.length) : null;
-        const avgScore = withMix.length ? (withMix.reduce((a, x) => a + (x.qualityScore || 8.5), 0) / withMix.length) : null;
+        const withIso = list.filter((x) => typeof x.isolatedEthanolPct === 'number');
+        const withTank = list.filter((x) => typeof (x.tankEthanolPct ?? x.ethanolPct) === 'number');
+        const withStft = list.filter((x) => typeof x.stftAvg === 'number');
+        const withObdKml = list.filter((x) => x.obdKml > 0);
+        const withPumpKml = list.filter((x) => x.pumpKml > 0);
+        const withCostKm = list.filter((x) => x.costPerKm > 0 || (x.totalCost > 0 && x.batchReport?.km > 0.5));
+        const withScore = list.filter((x) => typeof x.qualityScore === 'number');
+
+        const avgIsoEth = withIso.length ? Math.round(withIso.reduce((a, x) => a + x.isolatedEthanolPct, 0) / withIso.length) : null;
+        const avgTankEth = withTank.length ? Math.round(withTank.reduce((a, x) => a + (x.tankEthanolPct ?? x.ethanolPct), 0) / withTank.length) : null;
+        const avgDeltaStft = withStft.length ? +(withStft.reduce((a, x) => a + (x.stftAvg - stftBase), 0) / withStft.length).toFixed(1) : null;
+        const avgObdKml = withObdKml.length
+          ? (withObdKml.reduce((a, x) => a + x.obdKml, 0) / withObdKml.length)
+          : (withPumpKml.length ? (withPumpKml.reduce((a, x) => a + x.pumpKml, 0) / withPumpKml.length) : null);
+        const avgCostKm = withCostKm.length
+          ? (withCostKm.reduce((a, x) => a + (x.costPerKm > 0 ? x.costPerKm : (x.totalCost / x.batchReport.km)), 0) / withCostKm.length)
+          : null;
+        const avgScore = withScore.length ? (withScore.reduce((a, x) => a + x.qualityScore, 0) / withScore.length) : null;
+        const latestConf = list.find((x) => x.confidence)?.confidence || null;
 
         // Comparativo entre os 2 últimos abastecimentos neste mesmo posto
         let changeHtml = '<div class="text-slate-400 text-[11px] mt-1">Faça pelo menos 2 abastecimentos neste posto para ver se o lote de combustível mudou.</div>';
         if (list.length >= 2) {
           const cur = list[0];
           const prv = list[1];
+          const curEth = cur.isolatedEthanolPct ?? cur.tankEthanolPct ?? cur.ethanolPct;
+          const prvEth = prv.isolatedEthanolPct ?? prv.tankEthanolPct ?? prv.ethanolPct;
           const parts = [];
-          if (typeof cur.ethanolPct === 'number' && typeof prv.ethanolPct === 'number') {
-            const diffEth = cur.ethanolPct - prv.ethanolPct;
+          if (typeof curEth === 'number' && typeof prvEth === 'number') {
+            const diffEth = curEth - prvEth;
+            const kind = (typeof cur.isolatedEthanolPct === 'number' && typeof prv.isolatedEthanolPct === 'number') ? 'isolado' : 'tanque';
             if (diffEth === 0) {
-              parts.push(`✅ <b>Mistura estável</b> entre ${prv.label.slice(0, 10)} e ${cur.label.slice(0, 10)}: manteve <b>${cur.gasPct}% Gasolina / ${cur.ethanolPct}% Álcool</b>.`);
+              parts.push(`✅ <b>Mistura estável (${kind})</b> entre ${prv.label.slice(0, 10)} e ${cur.label.slice(0, 10)}: manteve <b>${100 - curEth}% Gasolina / ${curEth}% Álcool</b>.`);
             } else if (diffEth > 0) {
-              parts.push(`⚠️ <b>Mudança de lote detectada:</b> O álcool subiu de <b>${prv.ethanolPct}% (${prv.gasPct}% Gasolina)</b> em ${prv.label.slice(0, 10)} para <b>${cur.ethanolPct}% (${cur.gasPct}% Gasolina)</b> em ${cur.label.slice(0, 10)} (<b>+${diffEth}% de álcool</b>).`);
+              parts.push(`⚠️ <b>Mudança de lote (${kind}):</b> O álcool subiu de <b>${prvEth}%</b> em ${prv.label.slice(0, 10)} para <b>${curEth}%</b> em ${cur.label.slice(0, 10)} (<b>+${diffEth}%</b>).`);
             } else {
-              parts.push(`🏆 <b>Gasolina melhorou!</b> O álcool caiu de <b>${prv.ethanolPct}%</b> em ${prv.label.slice(0, 10)} para <b>${cur.ethanolPct}% (${cur.gasPct}% Gasolina pura)</b> em ${cur.label.slice(0, 10)} (<b>${diffEth}% de álcool</b>).`);
+              parts.push(`🏆 <b>Gasolina melhorou (${kind})!</b> O álcool caiu de <b>${prvEth}%</b> em ${prv.label.slice(0, 10)} para <b>${curEth}%</b> em ${cur.label.slice(0, 10)} (<b>${diffEth}%</b>).`);
             }
           } else {
-            parts.push(`ℹ️ Toque em <b>🧪 Medir Mistura</b> no card do abastecimento após rodar alguns km para comparar a variação de álcool/gasolina entre ${prv.label.slice(0, 10)} e ${cur.label.slice(0, 10)}.`);
+            parts.push(`ℹ️ Rode pelo menos <b>${PURGE_KM_FOR_FUEL} km / ${PURGE_LITERS_FOR_FUEL.toFixed(1).replace('.', ',')} L</b> após abastecer para comparar a variação entre ${prv.label.slice(0, 10)} e ${cur.label.slice(0, 10)}.`);
           }
           if (cur.pumpKml && prv.pumpKml) {
             const dKml = +(cur.pumpKml - prv.pumpKml).toFixed(2);
@@ -2706,10 +2981,15 @@
           <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="font-bold text-white text-xs">🏪 ${stName} <span class="text-slate-400 font-normal">(${list.length} abastecimento${list.length > 1 ? 's' : ''})</span></div>
-              <div class="flex items-center gap-1.5">
-                ${avgScore !== null ? `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold text-[10px]">Nota do Posto: ${avgScore.toFixed(1)}/10</span>` : ''}
-                ${avgGas !== null ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-[10px]">Média: ${avgGas}% Gas / ${avgEth}% Álc</span>` : ''}
-                ${avgKml !== null ? `<span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold text-[10px]">${avgKml.toFixed(2)} km/L</span>` : ''}
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${avgScore !== null ? `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold text-[10px]">Nota: ${avgScore.toFixed(1)}/10</span>` : ''}
+                ${avgIsoEth !== null
+                  ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-[10px]">Posto isolado: E${avgIsoEth}</span>`
+                  : (avgTankEth !== null ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-[10px]">Tanque: E${avgTankEth}</span>` : '')}
+                ${avgDeltaStft !== null ? `<span class="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/40 font-bold text-[10px]">Δ STFT cruz.: ${avgDeltaStft > 0 ? '+' : ''}${avgDeltaStft}%</span>` : ''}
+                ${avgObdKml !== null ? `<span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold text-[10px]">${withObdKml.length ? 'OBD' : 'Bomba'}: ${avgObdKml.toFixed(2)} km/L</span>` : ''}
+                ${avgCostKm !== null ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-amber-200 border border-slate-700 font-bold text-[10px]">R$ ${avgCostKm.toFixed(2)}/km</span>` : ''}
+                ${latestConf ? `<span class="px-2 py-0.5 rounded border font-bold text-[10px] ${confColor(latestConf)}">Conf.: ${latestConf}</span>` : ''}
               </div>
             </div>
             ${changeHtml}
@@ -2767,64 +3047,235 @@
       return Math.min(cfg.gaugeBars, Math.round((l / cfg.tankLiters) * cfg.gaugeBars));
     }
 
-    // Consolida todas as viagens pertencentes a uma Leva de Combustível (entre este abastecimento e o próximo)
-    function computeRefuelBatchStats(ref, nextRefTs = null) {
-      if (!ref) return null;
+    function getSessionFirst0131(s) {
+      for (const r of (s?.rows || [])) {
+        if (typeof r.ecuDist0131 === 'number') return r.ecuDist0131;
+      }
+      return null;
+    }
+
+    function getSessionMatchesBatch(s, ref, nextRef = null) {
+      const sMs = new Date(s.startedAt).getTime();
       const startMs = new Date(ref.ts).getTime();
-      const endMs = nextRefTs ? new Date(nextRefTs).getTime() : Infinity;
+      const endMs = nextRef ? new Date(nextRef.ts).getTime() : Infinity;
+      const window24h = 24 * 3600 * 1000;
+      const first31 = getSessionFirst0131(s);
+
+      if (first31 !== null && (ref.odoKm || 0) > 0 && appState.odoOffset !== null) {
+        const sessionOdoKm = first31 + appState.odoOffset;
+        const hasNextOdo = Boolean(nextRef && (nextRef.odoKm || 0) > ref.odoKm);
+        const inTimeVicinity = sMs >= (startMs - window24h) && (hasNextOdo ? sMs < (endMs + window24h) : sMs < endMs);
+        if (inTimeVicinity) {
+          const upperOdo = hasNextOdo ? nextRef.odoKm : Infinity;
+          return sessionOdoKm >= ref.odoKm && sessionOdoKm < upperOdo;
+        }
+      }
+      return sMs >= startMs && sMs < endMs;
+    }
+
+    function detectUnloggedRefuelChangePoint(activeRef, batchSessions = []) {
+      const banner = document.getElementById('autoRefuelDetectBanner');
+      const txtEl = document.getElementById('autoRefuelDetectText');
+      const btn = document.getElementById('btnAutoRefuelRegister');
+      if (!banner || !txtEl || !btn) return;
+      if (!activeRef || !batchSessions.length) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const warmTrips = batchSessions
+        .filter((s) => !s.isGpsOnly && (s.rows || []).some((r) => (r.coolant || 0) >= 72 && typeof r.stft === 'number'))
+        .sort((a, b) => new Date(a.startedAt) - new Date(b.startedAt));
+      if (warmTrips.length < 4) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const collectSteady = (sessions) => {
+        const vals = [];
+        for (const s of sessions) {
+          const rows = s.rows || [];
+          for (let i = 0; i < rows.length; i++) {
+            const r = rows[i];
+            const prev = i > 0 ? rows[i - 1] : null;
+            if (isSteadyCruiseFuelSample(r, prev)) vals.push(r.stft);
+          }
+        }
+        return vals;
+      };
+      const earlySteady = collectSteady(warmTrips.slice(0, -2));
+      const recentSteady = collectSteady(warmTrips.slice(-2));
+      if (earlySteady.length < 100 || recentSteady.length < 30) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const earlyMed = calcMedian(earlySteady);
+      const recentMed = calcMedian(recentSteady);
+      const diff = recentMed - earlyMed;
+      if (Math.abs(diff) < 3.5) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const estOdo = getEstimatedCurrentOdometer();
+      txtEl.innerHTML = `⛽ <b>Possível abastecimento não registrado detectado!</b> O STFT em cruzeiro mudou <b>${diff > 0 ? '+' : ''}${diff.toFixed(1)}%</b> nas últimas 2 viagens (de ${earlyMed > 0 ? '+' : ''}${earlyMed.toFixed(1)}% para ${recentMed > 0 ? '+' : ''}${recentMed.toFixed(1)}%).`;
+      btn.onclick = () => {
+        switchRefuelSubTab('form');
+        const odoIn = document.getElementById('refuelOdoInput');
+        if (odoIn && estOdo) odoIn.value = estOdo;
+        const dtIn = document.getElementById('refuelDateInput');
+        if (dtIn) dtIn.value = getLocalDateIso();
+        updateRefuelDeltaPreview();
+        odoIn?.focus();
+      };
+      banner.classList.remove('hidden');
+    }
+
+    // Consolida todas as viagens pertencentes a uma Leva de Combustível (âncora PID 0131 + fallback temporal + purga + desconvolução)
+    function computeRefuelBatchStats(ref, nextRef = null, prevRef = null, assignedIds = null) {
+      if (!ref) return null;
+      const nextRefObj = nextRef && typeof nextRef === 'string' ? { ts: nextRef } : nextRef;
+      const matchedSessions = getVehicleSessions()
+        .filter((s) => (!assignedIds || !assignedIds.has(s.id)) && s.rows?.length > 1 && getSessionMatchesBatch(s, ref, nextRefObj))
+        .sort((a, b) => new Date(a.startedAt) - new Date(b.startedAt));
+
+      if (assignedIds) {
+        for (const s of matchedSessions) assignedIds.add(s.id);
+      }
+
       const trips = [];
       let validTripsCount = 0;
       let km = 0, litersBurned = 0, idleLiters = 0, stops = 0, totalMin = 0;
-      const warmRows = [];
+      let cumKm = 0, cumLiters = 0;
+      const postPurgeSteady = [];
+      const postPurgeIdle = [];
+      const postPurgeWarm = [];
+      const allSteady = [];
+      const allIdle = [];
+      const allWarm = [];
 
-      for (const s of getVehicleSessions()) {
-        const sMs = new Date(s.startedAt).getTime();
-        if (sMs >= startMs && sMs < endMs && s.rows?.length > 1) {
-          const sum = summarizeSession(s);
-          const isValidFuelTrip = !s.isGpsOnly && sum.distKm >= MIN_TRIP_KM_FOR_FUEL;
-          if (isValidFuelTrip) validTripsCount++;
-          trips.push({
-            id: s.id,
-            label: s.label,
-            routeTag: s.routeTag || '',
-            km: +sum.distKm.toFixed(2),
-            liters: +sum.liters.toFixed(2),
-            kml: +sum.kml.toFixed(1),
-            isValidFuelTrip
-          });
-          km += sum.distKm;
-          if (!s.isGpsOnly) {
-            litersBurned += sum.liters;
-            idleLiters += sum.idleLiters;
-          }
-          stops += sum.stops;
-          totalMin += sum.totalMin;
+      for (const s of matchedSessions) {
+        const sum = summarizeSession(s);
+        const isValidFuelTrip = !s.isGpsOnly && sum.distKm >= MIN_TRIP_KM_FOR_FUEL;
+        if (isValidFuelTrip) validTripsCount++;
+        trips.push({
+          id: s.id,
+          label: s.label,
+          routeTag: s.routeTag || '',
+          km: +sum.distKm.toFixed(2),
+          liters: +sum.liters.toFixed(2),
+          kml: +sum.kml.toFixed(1),
+          isValidFuelTrip
+        });
+        km += sum.distKm;
+        if (!s.isGpsOnly) {
+          litersBurned += sum.liters;
+          idleLiters += sum.idleLiters;
+        }
+        stops += sum.stops;
+        totalMin += sum.totalMin;
+
+        const rows = s.rows || [];
+        let prevRow = null;
+        for (let i = 0; i < rows.length; i++) {
+          const r = rows[i];
+          const rawDt = prevRow ? (new Date(r.ts) - new Date(prevRow.ts)) / 1000 : 1;
+          const validDt = rawDt > 0 ? rawDt : 1;
+          const hasGpsPair = prevRow && prevRow.lat && prevRow.lon && r.lat && r.lon;
+          const gpsDistKm = hasGpsPair ? haversineMeters(+prevRow.lat, +prevRow.lon, +r.lat, +r.lon) / 1000 : 0;
+          const realisticGps = hasGpsPair && gpsDistKm <= Math.max(0.05, (validDt / 3600) * 220);
+          const dt = (validDt <= 15) ? validDt : (realisticGps && validDt <= 1800 ? validDt : 1);
+          const stepKm = ((s.isGpsOnly || validDt > 15) && realisticGps) ? gpsDistKm : (r.speed || 0) * (dt / 3600);
+          const stepLit = s.isGpsOnly ? 0 : (r.fuelLh || 0) * (dt / 3600);
+          cumKm += stepKm;
+          cumLiters += stepLit;
+
           if (isValidFuelTrip) {
-            for (const r of (s.rows || [])) {
-              if ((r.coolant || 0) >= 72 && (r.rpm || 0) > 500 && typeof r.stft === 'number' && r.fuelSys === 'Closed Loop' && (r.lambdaCmd || 1) < 1.5) {
-                warmRows.push(r);
-              }
+            const isWarm = (r.coolant || 0) >= 72 && (r.rpm || 0) > 500 && typeof r.stft === 'number' && r.fuelSys === 'Closed Loop' && (r.lambdaCmd || 1) < 1.5;
+            const isSteady = isSteadyCruiseFuelSample(r, prevRow);
+            const isIdle = isWarmIdleFuelSample(r);
+            if (isWarm) allWarm.push(r.stft);
+            if (isSteady) allSteady.push(r.stft);
+            if (isIdle) allIdle.push(r.stft);
+
+            const purgedNow = cumKm >= PURGE_KM_FOR_FUEL || cumLiters >= PURGE_LITERS_FOR_FUEL || (validTripsCount >= 3 && cumKm >= 10);
+            if (purgedNow) {
+              if (isWarm) postPurgeWarm.push(r.stft);
+              if (isSteady) postPurgeSteady.push(r.stft);
+              if (isIdle) postPurgeIdle.push(r.stft);
             }
           }
+          prevRow = r;
         }
       }
 
+      const purgeUnlocked = (cumKm >= PURGE_KM_FOR_FUEL) || (cumLiters >= PURGE_LITERS_FOR_FUEL) || (validTripsCount >= 3 && cumKm >= 10);
+      const steadyMed = postPurgeSteady.length ? calcMedian(postPurgeSteady) : null;
+      const steadyTrim = postPurgeSteady.length ? calcTrimmedMean(postPurgeSteady, 0.15) : null;
+      const steadyIqr = postPurgeSteady.length >= 4 ? calcIqr(postPurgeSteady) : null;
+      const idleMed = postPurgeIdle.length ? calcMedian(postPurgeIdle) : (allIdle.length ? calcMedian(allIdle) : null);
+      const idleCruiseDiff = (idleMed !== null && steadyMed !== null) ? +(idleMed - steadyMed).toFixed(1) : null;
+
       let mix = null;
-      const analysisUnlocked = validTripsCount >= REQUIRED_TRIPS_FOR_FUEL_ANALYSIS;
-      if (analysisUnlocked && warmRows.length > 0) {
-        const avgStft = warmRows.reduce((a, r) => a + r.stft, 0) / warmRows.length;
-        const avgLamR = warmRows.reduce((a, r) => a + (r.lambdaReal || 1), 0) / warmRows.length;
-        const avgLamC = warmRows.reduce((a, r) => a + (r.lambdaCmd || 1), 0) / warmRows.length;
-        mix = estimateFuelMixtureFromEcu(avgStft, avgLamR, avgLamC);
-        ref.gasPct = mix.gasPct;
-        ref.ethanolPct = mix.ethanolPct;
+      if (purgeUnlocked) {
+        if (postPurgeSteady.length >= 15 && steadyMed !== null && steadyTrim !== null) {
+          const repStft = 0.5 * steadyMed + 0.5 * steadyTrim;
+          mix = estimateFuelMixtureFromEcu(repStft, 1.0, 1.0, {
+            steadyMode: true,
+            steadyCount: postPurgeSteady.length,
+            iqr: steadyIqr,
+            idleCruiseDiff
+          });
+        } else if (postPurgeIdle.length >= 5 || postPurgeWarm.length >= 5) {
+          const fallbackArr = postPurgeIdle.length >= 5 ? postPurgeIdle : postPurgeWarm;
+          const repStft = 0.5 * calcMedian(fallbackArr) + 0.5 * calcTrimmedMean(fallbackArr, 0.15);
+          mix = estimateFuelMixtureFromEcu(repStft, 1.0, 1.0, {
+            steadyMode: true,
+            steadyCount: postPurgeSteady.length,
+            iqr: fallbackArr.length >= 4 ? calcIqr(fallbackArr) : null,
+            idleCruiseDiff,
+            confidenceOverride: 'Baixa'
+          });
+        }
+      }
+
+      const cfg = getVehicleTankConfig();
+      const vOld = ref.preTankLiters ?? barsToLiters(ref.preTankBars ?? cfg.refuelTargetBars, cfg);
+      const vNew = ref.liters || 0;
+      const prevEth = prevRef?.tankEthanolPct ?? prevRef?.ethanolPct ?? null;
+      let isolatedEthanolPct = null, isolatedGasPct = null;
+
+      if (mix) {
+        const tankEthanolPct = mix.ethanolPct;
+        const tankGasPct = mix.gasPct;
+        if (prevEth !== null && vNew > 0) {
+          isolatedEthanolPct = Math.min(65, Math.max(18, Math.round(((vOld + vNew) * tankEthanolPct - vOld * prevEth) / vNew)));
+          isolatedGasPct = 100 - isolatedEthanolPct;
+        }
+        ref.tankEthanolPct = tankEthanolPct;
+        ref.tankGasPct = tankGasPct;
+        ref.ethanolPct = tankEthanolPct;
+        ref.gasPct = tankGasPct;
+        ref.isolatedEthanolPct = isolatedEthanolPct;
+        ref.isolatedGasPct = isolatedGasPct;
         ref.stftAvg = mix.stft;
+        ref.confidence = mix.confidence;
+        ref.steadyCount = mix.steadyCount;
+        ref.iqr = mix.iqr;
+        ref.idleCruiseDiff = mix.idleCruiseDiff;
+        ref.vacuumLeakHint = mix.vacuumLeakHint;
         ref.qualityLabel = mix.qualityLabel;
         ref.qualityScore = mix.score;
       } else {
+        delete ref.tankEthanolPct;
+        delete ref.tankGasPct;
         delete ref.gasPct;
         delete ref.ethanolPct;
+        delete ref.isolatedEthanolPct;
+        delete ref.isolatedGasPct;
         delete ref.stftAvg;
+        delete ref.confidence;
+        delete ref.steadyCount;
+        delete ref.iqr;
+        delete ref.idleCruiseDiff;
+        delete ref.vacuumLeakHint;
         delete ref.qualityLabel;
         delete ref.qualityScore;
       }
@@ -2835,7 +3286,7 @@
       const report = {
         tripsCount: trips.length,
         validTripsCount,
-        analysisUnlocked,
+        analysisUnlocked: purgeUnlocked,
         km: +km.toFixed(2),
         litersBurned: +litersBurned.toFixed(2),
         remainingFromBatch: +Math.max(0, (ref.liters || 0) - litersBurned).toFixed(2),
@@ -2843,12 +3294,25 @@
         stops,
         totalMin: +totalMin.toFixed(1),
         obdKml,
-        warmSamplesCount: warmRows.length,
-        trips: trips.slice(0, 15),
+        warmSamplesCount: postPurgeWarm.length,
+        allWarmSamplesCount: allWarm.length,
+        allSteadyCount: allSteady.length,
+        purgeProgressKm: +Math.min(PURGE_KM_FOR_FUEL, cumKm).toFixed(1),
+        purgeProgressLiters: +Math.min(PURGE_LITERS_FOR_FUEL, cumLiters).toFixed(2),
+        tankEthanolPct: mix ? mix.ethanolPct : null,
+        tankGasPct: mix ? mix.gasPct : null,
+        isolatedEthanolPct,
+        isolatedGasPct,
+        confidence: mix ? mix.confidence : null,
+        steadyCount: mix ? mix.steadyCount : postPurgeSteady.length,
+        iqr: mix ? mix.iqr : steadyIqr,
+        idleCruiseDiff,
+        vacuumLeakHint: mix ? mix.vacuumLeakHint : (idleCruiseDiff !== null && idleCruiseDiff > 6.0),
+        trips: [...trips].reverse().slice(0, 15),
         updatedAt: new Date().toISOString()
       };
       ref.batchReport = report;
-      return { report, mix };
+      return { report, mix, matchedSessions };
     }
 
     function renderActiveBatchAndTank() {
@@ -2868,15 +3332,20 @@
         subEl.textContent = `Tanque ${cfg.tankLiters} L (${cfg.gaugeBars || 20} riscos) • Reserva ~${cfg.reserveLiters} L • Meta: abastecer com ${cfg.refuelTargetBars} riscos (~${barsToLiters(cfg.refuelTargetBars, cfg)} L).`;
       }
 
-      // Consolida todas as levas em ordem cronológica
-      for (let i = 0; i < vehRefs.length; i++) {
-        const newerTs = i > 0 ? vehRefs[i - 1].ts : null;
-        computeRefuelBatchStats(vehRefs[i], newerTs);
+      // Consolida todas as levas em ordem cronológica (antiga → recente) para desconvolução correta
+      const vehRefsAsc = [...vehRefs].sort((a, b) => new Date(a.ts) - new Date(b.ts));
+      const assignedIds = new Set();
+      let activeStats = null;
+      for (let i = 0; i < vehRefsAsc.length; i++) {
+        const prevRef = i > 0 ? vehRefsAsc[i - 1] : null;
+        const nextRef = i < vehRefsAsc.length - 1 ? vehRefsAsc[i + 1] : null;
+        const st = computeRefuelBatchStats(vehRefsAsc[i], nextRef, prevRef, assignedIds);
+        if (activeRef && vehRefsAsc[i].id === activeRef.id) activeStats = st;
       }
       try { localStorage.setItem(REFUELS_KEY, JSON.stringify(appState.refuels)); } catch {}
+      detectUnloggedRefuelChangePoint(activeRef, activeStats?.matchedSessions || []);
 
-      const activeStats = activeRef ? computeRefuelBatchStats(activeRef, null) : null;
-      const rep = activeStats?.report || { tripsCount: 0, km: 0, litersBurned: 0, remainingFromBatch: 0, obdKml: null, warmSamplesCount: 0, trips: [] };
+      const rep = activeStats?.report || { tripsCount: 0, km: 0, litersBurned: 0, remainingFromBatch: 0, obdKml: null, warmSamplesCount: 0, purgeProgressKm: 0, purgeProgressLiters: 0, trips: [] };
       const preLiters = activeRef ? (activeRef.preTankLiters ?? barsToLiters(activeRef.preTankBars ?? cfg.refuelTargetBars, cfg)) : barsToLiters(cfg.refuelTargetBars, cfg);
       const addedLiters = activeRef ? (activeRef.liters || 0) : 0;
       const manualAdj = activeRef ? (activeRef.manualAdjustLiters || 0) : 0;
@@ -2924,8 +3393,8 @@
         if (!activeRef) {
           scanBtn.textContent = '🧪 Analisar Mistura Agora';
           scanBtn.className = 'px-3 py-1.5 rounded-xl bg-slate-800 text-slate-400 font-bold text-xs cursor-not-allowed';
-        } else if ((rep.validTripsCount || 0) < REQUIRED_TRIPS_FOR_FUEL_ANALYSIS) {
-          scanBtn.textContent = `🔒 Libera após 3ª viagem (${rep.validTripsCount || 0}/${REQUIRED_TRIPS_FOR_FUEL_ANALYSIS})`;
+        } else if (!rep.analysisUnlocked) {
+          scanBtn.textContent = `🔒 Purga ${rep.purgeProgressKm || 0}/${PURGE_KM_FOR_FUEL} km`;
           scanBtn.className = 'px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/40 font-bold text-xs';
         } else {
           scanBtn.textContent = '🧪 Analisar Mistura Agora';
@@ -2946,11 +3415,22 @@
         } else {
           const validCnt = rep.validTripsCount || 0;
           const unlocked = Boolean(rep.analysisUnlocked);
+          const isoPart = typeof activeRef.isolatedEthanolPct === 'number'
+            ? ` • <b>Posto isolado:</b> <span class="text-cyan-300 font-bold">${activeRef.isolatedGasPct}% Gas. / ${activeRef.isolatedEthanolPct}% Álc.</span>`
+            : '';
+          const confPart = activeRef.confidence
+            ? ` • Confiança: <b>${activeRef.confidence}</b>${activeRef.iqr !== null && activeRef.iqr !== undefined ? ` (IQR ${activeRef.iqr}%)` : ''}`
+            : '';
+          const leakPart = (rep.idleCruiseDiff !== null && rep.idleCruiseDiff !== undefined)
+            ? (rep.vacuumLeakHint
+              ? `<div class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/40 rounded-lg px-2 py-1 mt-1">⚠️ <b>Diagnóstico Lenta vs. Cruzeiro:</b> STFT na lenta está <b>+${rep.idleCruiseDiff.toFixed(1)}%</b> acima do cruzeiro — possível entrada falsa de ar no coletor/mangueiras.</div>`
+              : `<div class="text-[10px] text-slate-400 mt-0.5">🔍 Lenta vs. Cruzeiro: <b>${rep.idleCruiseDiff > 0 ? '+' : ''}${rep.idleCruiseDiff.toFixed(1)}%</b> (vedação OK)</div>`)
+            : '';
           const mixTxt = !unlocked
-            ? `<span class="text-amber-300 font-semibold">⏳ Estabilizando mistura no tanque (${validCnt}/${REQUIRED_TRIPS_FOR_FUEL_ANALYSIS} viagens válidas ≥ ${MIN_TRIP_KM_FOR_FUEL.toFixed(2).replace('.', ',')} km).</span> <span class="text-slate-400">Sempre resta combustível antigo no fundo do tanque e na linha; a análise libera após a 3ª viagem.</span>`
+            ? `<span class="text-amber-300 font-semibold">⏳ Purga do tanque (${rep.purgeProgressKm || 0}/${PURGE_KM_FOR_FUEL} km • ${(rep.purgeProgressLiters || 0).toFixed(2)}/${PURGE_LITERS_FOR_FUEL.toFixed(1)} L).</span> <span class="text-slate-400">${rep.allSteadyCount || 0} pts de cruzeiro estável coletados até agora.</span>`
             : (typeof activeRef.ethanolPct === 'number'
-              ? `<span class="text-emerald-300 font-bold">${activeRef.gasPct}% Gasolina / ${activeRef.ethanolPct}% Álcool</span> (STFT médio ${activeRef.stftAvg > 0 ? '+' : ''}${activeRef.stftAvg}% em ${rep.warmSamplesCount} leituras quentes)`
-              : `<span class="text-amber-300">3 viagens concluídas — aguardando leituras com motor quente (&ge;72°C)</span>`);
+              ? `<span class="text-emerald-300 font-bold">Tanque: ${activeRef.gasPct}% Gas. / ${activeRef.ethanolPct}% Álc.</span>${isoPart}${confPart} (STFT ${activeRef.stftAvg > 0 ? '+' : ''}${activeRef.stftAvg}% em ${rep.steadyCount || 0} pts cruzeiro)`
+              : `<span class="text-amber-300">Purga concluída — aguardando leituras estáveis com motor quente (&ge;80°C)</span>`);
           const tripsHtml = rep.trips.length
             ? `<div class="pt-1.5 border-t border-slate-800 space-y-1 max-h-36 overflow-y-auto mono text-[10px] text-slate-300">
                  <div class="text-slate-400 font-sans font-bold">Viagens vinculadas a esta leva (${rep.tripsCount} total • ${validCnt} válida(s) ≥ ${MIN_TRIP_KM_FOR_FUEL.toFixed(2).replace('.', ',')} km):</div>
@@ -2962,7 +3442,7 @@
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="font-bold text-white">⛽ Leva Ativa: ${activeRef.label.slice(0, 10)} — ${activeRef.stationName} (${activeRef.fuelType})</span>
                 <button type="button" onclick="openEditRefuelStationModal('${activeRef.id}')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 font-bold text-[10px]">
-                  ✏️ Editar Posto
+                  ✏️ Editar
                 </button>
               </div>
               <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-[10px]">
@@ -2970,16 +3450,17 @@
               </span>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mono text-[11px] pt-1">
-              <div class="bg-slate-900 rounded-lg p-2"><span class="text-[10px] text-slate-400 block">Viagens na Leva</span><b class="text-white">${validCnt}/${REQUIRED_TRIPS_FOR_FUEL_ANALYSIS} válidas</b></div>
+              <div class="bg-slate-900 rounded-lg p-2"><span class="text-[10px] text-slate-400 block">Purga / Viagens</span><b class="text-white">${rep.purgeProgressKm || 0}/${PURGE_KM_FOR_FUEL} km (${validCnt}v)</b></div>
               <div class="bg-slate-900 rounded-lg p-2"><span class="text-[10px] text-slate-400 block">Rodado na Leva</span><b class="text-cyan-300">${rep.km.toFixed(1)} km</b></div>
               <div class="bg-slate-900 rounded-lg p-2"><span class="text-[10px] text-slate-400 block">Queimado / Saldo</span><b class="text-emerald-300">${rep.litersBurned.toFixed(2)}L / ${rep.remainingFromBatch.toFixed(1)}L</b></div>
               <div class="bg-slate-900 rounded-lg p-2"><span class="text-[10px] text-slate-400 block">Média OBD da Leva</span><b class="text-amber-300">${rep.obdKml ? rep.obdKml + ' km/L' : '--'}</b></div>
             </div>
             <div class="text-[11px] text-slate-200 pt-1">🧪 <b>Qualidade consolidada da leva:</b> ${mixTxt}</div>
+            ${leakPart}
             ${tripsHtml}
           `;
           if (unlocked && activeStats?.mix) {
-            updateMixtureUiBox(activeStats.mix, `Média consolidada de ${rep.warmSamplesCount} amostras quentes em ${validCnt} viagem(ns) válida(s) desta leva`);
+            updateMixtureUiBox(activeStats.mix, `Motor Quente (${rep.steadyCount || 0} pts cruzeiro estável pós-purga)`, rep);
           } else {
             resetMixtureUiBox(validCnt, REQUIRED_TRIPS_FOR_FUEL_ANALYSIS, true);
           }
@@ -3061,7 +3542,7 @@
             </div>
           </div>
           <div class="flex items-center gap-1.5">
-            <button onclick="openEditRefuelStationModal('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 font-semibold text-xs">✏️ Editar Posto</button>
+            <button onclick="openEditRefuelStationModal('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 font-semibold text-xs">✏️ Editar</button>
             <button onclick="scanFuelMixtureNow('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/40 font-semibold text-xs">🧪 Medir Mistura</button>
             <button onclick="deleteRefuel('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs">🗑️</button>
           </div>
@@ -3071,8 +3552,8 @@
 
     window.deleteRefuel = (id) => {
       appState.refuels = appState.refuels.filter((x) => x.id !== id);
-      saveRefuels();
-      showToast('Registro de abastecimento removido.');
+      recalculateVehicleRefuelsCascade();
+      showToast('Registro de abastecimento removido e médias recalculadas.');
     };
 
     function saveRefuelRecord() {
@@ -5056,7 +5537,7 @@
       );
     }
 
-    const APP_VERSION = '2.5.0';
+    const APP_VERSION = '2.6.0';
     const LOCAL_SCHEMA_VERSION = 2;
     let swRegistrationRef = null;
 
@@ -5069,6 +5550,7 @@
       if (!box) return;
 
       const fallback = [
+        { ver: 'v2.6.0', items: ['Editor completo de abastecimento e odômetro com recálculo em cascata (deltaKm, km/L, R$/km, odoOffset)', 'Motor Químico v2: filtro de cruzeiro estável, mediana + média aparada (15%), IQR e diagnóstico lenta vs. cruzeiro', 'Separação automática de levas ancorada no PID 0131, purga de 15 km / 1,5 L e desconvolução de tanque parcial', 'Detector automático de troca de lote não registrada e ranking de postos com etanol isolado e confiança'] },
         { ver: 'v2.5.0', items: ['Eliminada duplicação "Partida do motor" → "Rota automática (movimento)" + botão Mesclar partidas duplicadas', 'Cut-Off, aceleração forte, EcoBar e Shadow calibrados com PID 0145 (drive-by-wire)', 'Referência STFT adaptativa por veículo e filtro Closed Loop sem cut-off na mistura', 'Escopo multi-veículo, backup JSON compacto completo e badges de corte em movimento / km fora do registro (0131)', 'Ponte nativa Android Capacitor (serviço em 2º plano, GPS contínuo e Bluetooth SPP)'] },
         { ver: 'v2.4.1', items: ['Correção de distância em 2º plano usando Haversine e tempo real quando há gaps > 15s', 'Gravação direta no watchPosition no modo Só GPS + persistência ao sair da tela', 'Retomada automática de sessão (até 5 min) para evitar corridas picotadas e detecção de pausa por apps de música'] },
         { ver: 'v2.4.0', items: ['Edição do último posto (e histórico) com botão Salvar e sugestões de postos', 'Botão ℹ️ com explicação completa da fórmula estequiométrica e PIDs OBD-II (0106/0134/0144/0105)', 'Limpeza automática da análise ao reabastecer + carência de 3 viagens válidas (≥ 0,30 km) para evitar resíduo do tanque anterior', 'Correção de horário ao registrar abastecimento no dia atual'] },
@@ -5821,6 +6303,28 @@
       editStationModal?.addEventListener('click', (e) => {
         if (e.target === editStationModal) closeEditRefuelStationModal();
       });
+      const syncEditRefuelTotals = (source) => {
+        const lEl = document.getElementById('editRefuelLitersInput');
+        const pEl = document.getElementById('editRefuelPriceInput');
+        const tEl = document.getElementById('editRefuelTotalInput');
+        if (!lEl || !pEl || !tEl) return;
+        const l = parseFloat(lEl.value || '0');
+        const p = parseFloat(pEl.value || '0');
+        const t = parseFloat(tEl.value || '0');
+        if (source === 'LITERS' && l > 0) {
+          if (p > 0) tEl.value = (l * p).toFixed(2);
+          else if (t > 0) pEl.value = (t / l).toFixed(2);
+        } else if (source === 'PRICE' && p > 0) {
+          if (l > 0) tEl.value = (l * p).toFixed(2);
+          else if (t > 0) lEl.value = (t / p).toFixed(2);
+        } else if (source === 'TOTAL' && t > 0) {
+          if (p > 0) lEl.value = (t / p).toFixed(2);
+          else if (l > 0) pEl.value = (t / l).toFixed(2);
+        }
+      };
+      document.getElementById('editRefuelLitersInput')?.addEventListener('input', () => syncEditRefuelTotals('LITERS'));
+      document.getElementById('editRefuelPriceInput')?.addEventListener('input', () => syncEditRefuelTotals('PRICE'));
+      document.getElementById('editRefuelTotalInput')?.addEventListener('input', () => syncEditRefuelTotals('TOTAL'));
       if (IS_IOS && !IS_STANDALONE && installBtn) {
         installBtn.classList.remove('hidden');
         installBtn.title = 'Instalar no iPhone';

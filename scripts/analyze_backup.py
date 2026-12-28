@@ -98,6 +98,100 @@ def percentile(values: list[float], pct: float) -> float | None:
     return s[idx]
 
 
+def quantile_linear(sorted_vals: list[float], q: float) -> float | None:
+    if not sorted_vals:
+        return None
+    pos = q * (len(sorted_vals) - 1)
+    lo = int(math.floor(pos))
+    hi = int(math.ceil(pos))
+    if lo == hi:
+        return sorted_vals[lo]
+    return sorted_vals[lo] + (sorted_vals[hi] - sorted_vals[lo]) * (pos - lo)
+
+
+def robust_stats(values: list[float], trim_frac: float = 0.15) -> dict[str, float | int] | None:
+    if not values:
+        return None
+    s = sorted(values)
+    n = len(s)
+    k = int(math.floor(n * trim_frac))
+    trimmed = s[k : n - k] if (n - 2 * k) > 0 else s
+    q1 = quantile_linear(s, 0.25)
+    q3 = quantile_linear(s, 0.75)
+    iqr = (q3 - q1) if (q1 is not None and q3 is not None) else 0.0
+    med = statistics.median(s)
+    trim_mean = statistics.mean(trimmed)
+    return {
+        "n": n,
+        "mean": statistics.mean(s),
+        "med": med,
+        "trim15": trim_mean,
+        "iqr": iqr,
+        "rep": 0.5 * med + 0.5 * trim_mean,
+    }
+
+
+def is_steady_cruise_sample(row: dict[str, Any], prev_tps: float | None) -> bool:
+    cool = to_float(row.get("coolant")) or 0.0
+    lcmd = to_float(row.get("lambdaCmd"))
+    spd = to_float(row.get("speed")) or 0.0
+    rpm = to_float(row.get("rpm")) or 0.0
+    load = to_float(row.get("load")) or 0.0
+    tps = to_float(row.get("tps"))
+    stft = to_float(row.get("stft"))
+    d_tps = abs((tps if tps is not None else 0.0) - (prev_tps if prev_tps is not None else (tps if tps is not None else 0.0)))
+    return (
+        cool >= 80.0
+        and row.get("fuelSys") == "Closed Loop"
+        and lcmd is not None
+        and 0.97 <= lcmd <= 1.03
+        and spd >= 20.0
+        and 1400.0 <= rpm <= 3000.0
+        and 18.0 <= load <= 55.0
+        and stft is not None
+        and d_tps <= 1.5
+    )
+
+
+def is_warm_idle_sample(row: dict[str, Any]) -> bool:
+    cool = to_float(row.get("coolant")) or 0.0
+    lcmd = to_float(row.get("lambdaCmd"))
+    spd = to_float(row.get("speed")) or 0.0
+    rpm = to_float(row.get("rpm")) or 0.0
+    stft = to_float(row.get("stft"))
+    return (
+        cool >= 80.0
+        and row.get("fuelSys") == "Closed Loop"
+        and lcmd is not None
+        and 0.97 <= lcmd <= 1.03
+        and spd <= 2.0
+        and 550.0 <= rpm <= 980.0
+        and stft is not None
+    )
+
+
+def is_accel_high_load_sample(row: dict[str, Any], prev_tps: float | None) -> bool:
+    cool = to_float(row.get("coolant")) or 0.0
+    load = to_float(row.get("load")) or 0.0
+    tps = to_float(row.get("tps"))
+    stft = to_float(row.get("stft"))
+    d_tps = abs((tps if tps is not None else 0.0) - (prev_tps if prev_tps is not None else (tps if tps is not None else 0.0)))
+    return cool >= 80.0 and stft is not None and (load > 60.0 or d_tps > 4.0)
+
+
+def estimate_ethanol_pct(stft_val: float, baseline: float = 0.0) -> int:
+    raw_eth = 26.5 + ((stft_val - baseline) / 0.43)
+    return int(min(65, max(18, round(raw_eth))))
+
+
+def confidence_label(steady_n: int, iqr: float | None) -> str:
+    if steady_n >= 150 and (iqr is None or iqr <= 9.0):
+        return "Alta"
+    if steady_n >= 40:
+        return "Media"
+    return "Baixa"
+
+
 def is_cutoff_old(row: dict[str, Any]) -> bool:
     tps = to_float(row.get("tps"))
     return tps is not None and tps <= 1.5
@@ -658,6 +752,190 @@ def analyze(path: Path) -> int:
         for band in ("< 1000", "1000-1999", "2000-2999", "3000-3999", "4000+"):
             cnt = rpm_bands.get(band, 0)
             print(f"  - {band:>9s}: {cnt:6d} ({cnt / running_rows * 100.0:5.1f}%)")
+
+    # 8. Motor Quimico v2 (Steady-State Cruise, Purga 15km/1.5L e Desconvolucao)
+    section("8. MOTOR QUIMICO V2 (CRUZEIRO ESTAVEL, PURGA 15 KM/1.5 L E DESCONVOLUCAO)")
+    purge_km = 15.0
+    purge_liters = 1.5
+    odo_offset = to_float(data.get("odoOffset"))
+    active_vehicle = data.get("vehicle") if isinstance(data.get("vehicle"), dict) else (vehicles[0] if vehicles and isinstance(vehicles[0], dict) else {})
+    stft_baseline = to_float(active_vehicle.get("stftBaseline")) or 0.0
+
+    regime_cruise: list[float] = []
+    regime_idle: list[float] = []
+    regime_accel_cl: list[float] = []
+    regime_accel_all: list[float] = []
+
+    for s in sessions:
+        prev_tps: float | None = None
+        for r in (s.get("rows") or []):
+            if not isinstance(r, dict):
+                continue
+            tps = to_float(r.get("tps"))
+            stft = to_float(r.get("stft"))
+            if stft is not None:
+                if is_steady_cruise_sample(r, prev_tps):
+                    regime_cruise.append(stft)
+                if is_warm_idle_sample(r):
+                    regime_idle.append(stft)
+                if is_accel_high_load_sample(r, prev_tps):
+                    regime_accel_all.append(stft)
+                    if r.get("fuelSys") == "Closed Loop":
+                        regime_accel_cl.append(stft)
+            if tps is not None:
+                prev_tps = tps
+
+    print(f"Baseline STFT do veiculo: {stft_baseline:+.2f}%  |  odoOffset: {f'{odo_offset:.0f} km' if odo_offset is not None else 'N/D'}")
+    print("\nRegimes de STFT (motor >= 80°C):")
+    print(f"  {'Regime':<34s} {'n':>6s} {'Media':>8s} {'Mediana':>8s} {'Trim15%':>8s} {'IQR':>7s}")
+    print(f"  {'-' * 34} {'-' * 6} {'-' * 8} {'-' * 8} {'-' * 8} {'-' * 7}")
+    for label_r, vals_r in (
+        ("Cruzeiro estavel (CL, l 0.97-1.03)", regime_cruise),
+        ("Marcha lenta quente (CL, <=2km/h)", regime_idle),
+        ("Aceler./Carga alta (CL)", regime_accel_cl),
+        ("Aceler./Carga alta (todos status)", regime_accel_all),
+    ):
+        rs = robust_stats(vals_r)
+        if rs is None:
+            print(f"  {label_r:<34s} {0:>6d} {'N/D':>8s} {'N/D':>8s} {'N/D':>8s} {'N/D':>7s}")
+        else:
+            print(
+                f"  {label_r:<34s} {int(rs['n']):>6d} "
+                f"{rs['mean']:+7.2f}% {rs['med']:+7.2f}% {rs['trim15']:+7.2f}% {rs['iqr']:6.2f}%"
+            )
+
+    cruise_stats_all = robust_stats(regime_cruise)
+    idle_stats_all = robust_stats(regime_idle)
+    if cruise_stats_all and idle_stats_all:
+        idle_cruise_diff = float(idle_stats_all["med"]) - float(cruise_stats_all["med"])
+        diag_txt = (
+            "ALERTA (> +6.0%): possivel entrada falsa de ar / vacuo"
+            if idle_cruise_diff > 6.0
+            else "OK (<= +6.0%)"
+        )
+        print(
+            f"\nDiagnostico Lenta vs. Cruzeiro (global): "
+            f"{idle_stats_all['med']:+.2f}% - ({cruise_stats_all['med']:+.2f}%) = {idle_cruise_diff:+.2f}%  ->  {diag_txt}"
+        )
+
+    # Matching cronologico por ancora PID 0131 (+-24h) com fallback por janela temporal
+    if refuels:
+        batch_sessions: dict[int, list[dict[str, Any]]] = {i: [] for i in range(len(refuels))}
+        for s in sessions:
+            s_ts = parse_ts(s.get("startedAt")) or 0.0
+            rows_s = [r for r in (s.get("rows") or []) if isinstance(r, dict)]
+            first_0131 = next(
+                (to_float(r.get("ecuDist0131")) for r in rows_s if (to_float(r.get("ecuDist0131")) or 0.0) > 0.0),
+                None,
+            )
+            s_odo = (first_0131 + odo_offset) if (first_0131 is not None and odo_offset is not None) else None
+            matched_idx: int | None = None
+            for i, rf in enumerate(refuels):
+                t0 = parse_ts(rf.get("ts")) or 0.0
+                t1 = parse_ts(refuels[i + 1].get("ts")) if i + 1 < len(refuels) else float("inf")
+                rodo = to_float(rf.get("odoKm")) or 0.0
+                nodo = to_float(refuels[i + 1].get("odoKm")) if i + 1 < len(refuels) else 0.0
+                near_window = (t0 - 86400.0) <= s_ts <= ((t1 + 86400.0) if math.isfinite(t1) else float("inf"))
+                if s_odo is not None and rodo > 0.0 and near_window:
+                    upper_ok = (s_odo < nodo) if nodo > rodo else True
+                    if s_odo >= rodo and upper_ok:
+                        matched_idx = i
+                        break
+                if t0 <= s_ts < t1 and matched_idx is None:
+                    matched_idx = i
+            if matched_idx is not None:
+                batch_sessions[matched_idx].append(s)
+
+        print(f"\nLevas pos-purga (>= {purge_km:.0f} km ou >= {purge_liters:.1f} L queimados) + desconvolucao:")
+        prev_tank_eth: int | None = None
+        prev_rep_stft: float | None = None
+        for i, rf in enumerate(refuels):
+            b_sess = batch_sessions[i]
+            cum_km = 0.0
+            cum_l = 0.0
+            pp_steady: list[float] = []
+            pp_idle: list[float] = []
+            all_steady: list[float] = []
+            all_idle: list[float] = []
+            for s in b_sess:
+                prev_ts_b: float | None = None
+                prev_tps_b: float | None = None
+                for r in (s.get("rows") or []):
+                    if not isinstance(r, dict):
+                        continue
+                    ts_b = parse_ts(r.get("ts"))
+                    spd_b = to_float(r.get("speed")) or 0.0
+                    flh_b = to_float(r.get("fuelLh")) or 0.0
+                    if prev_ts_b is not None and ts_b is not None and ts_b > prev_ts_b:
+                        dt_b = ts_b - prev_ts_b
+                        if dt_b <= 15.0:
+                            cum_km += spd_b * (dt_b / 3600.0)
+                            cum_l += flh_b * (dt_b / 3600.0)
+                    if ts_b is not None:
+                        prev_ts_b = ts_b
+                    purged = (cum_km >= purge_km) or (cum_l >= purge_liters)
+                    stft_b = to_float(r.get("stft"))
+                    tps_b = to_float(r.get("tps"))
+                    if stft_b is not None:
+                        if is_steady_cruise_sample(r, prev_tps_b):
+                            all_steady.append(stft_b)
+                            if purged:
+                                pp_steady.append(stft_b)
+                        if is_warm_idle_sample(r):
+                            all_idle.append(stft_b)
+                            if purged:
+                                pp_idle.append(stft_b)
+                    if tps_b is not None:
+                        prev_tps_b = tps_b
+
+            lbl = rf.get("label") or fmt_date_br(rf.get("ts"))
+            station = rf.get("stationName") or "(sem posto)"
+            v_new = to_float(rf.get("liters")) or 0.0
+            v_old = to_float(rf.get("preTankLiters"))
+            if v_old is None:
+                bars = to_float(rf.get("preTankBars")) or 2.5
+                v_old = bars * 2.5 + 3.45
+            anchor_tag = "0131" if ((to_float(rf.get("odoKm")) or 0.0) > 0.0 and odo_offset is not None) else "hora"
+
+            st_pp = robust_stats(pp_steady)
+            st_use = st_pp if (st_pp is not None and int(st_pp["n"]) >= 15) else robust_stats(all_steady)
+            purge_ok = st_pp is not None and int(st_pp["n"]) >= 15
+            idle_use = robust_stats(pp_idle if pp_idle else all_idle)
+
+            if st_use is not None:
+                rep = float(st_use["rep"])
+                iqr = float(st_use["iqr"])
+                n_use = int(st_use["n"])
+                conf = confidence_label(n_use, iqr) if purge_ok else "Baixa (pre-purga)"
+                tank_eth = estimate_ethanol_pct(rep, stft_baseline)
+                tank_gas = 100 - tank_eth
+                d_prev = f"{rep - prev_rep_stft:+.2f}%" if prev_rep_stft is not None else "  --  "
+                if prev_tank_eth is not None and v_new > 0.0:
+                    raw_iso = ((v_old + v_new) * tank_eth - v_old * prev_tank_eth) / v_new
+                    iso_eth = int(min(65, max(18, round(raw_iso))))
+                    iso_str = f"E{iso_eth} ({100 - iso_eth}% Gas / {iso_eth}% Alc)"
+                else:
+                    iso_str = "indisponivel (1a leva)"
+                idle_diff_str = ""
+                if idle_use is not None:
+                    diff_b = float(idle_use["med"]) - float(st_use["med"])
+                    hint_b = " [ALERTA vacuo]" if diff_b > 6.0 else ""
+                    idle_diff_str = f" | lenta-cruz={diff_b:+.2f}%{hint_b}"
+                print(
+                    f"  [{i + 1}] {lbl} | {station} (ancora={anchor_tag}, {len(b_sess)} sess, {cum_km:.1f} km / {cum_l:.2f} L)"
+                )
+                print(
+                    f"      Pos-purga steady: n={n_use} | med={st_use['med']:+.2f}% | trim15={st_use['trim15']:+.2f}% | "
+                    f"rep={rep:+.2f}% (vs ant.={d_prev}) | IQR={iqr:.2f}% | conf={conf}{idle_diff_str}"
+                )
+                print(
+                    f"      Tanque (bruto ref. {stft_baseline:+.1f}%): E{tank_eth} ({tank_gas}% Gas / {tank_eth}% Alc) | "
+                    f"Posto isolado (vOld={v_old:.1f}L, vNew={v_new:.2f}L): {iso_str}"
+                )
+                prev_tank_eth = tank_eth
+                prev_rep_stft = rep
+            else:
+                print(f"  [{i + 1}] {lbl} | {station} ({len(b_sess)} sess, {cum_km:.1f} km / {cum_l:.2f} L) | sem amostras cruzeiro")
 
     print()
     return 0

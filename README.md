@@ -46,8 +46,9 @@ O **APK Android nativo (Capacitor)** resolve esse limite sem abrir mão da priva
 - **Diário de Abastecimento & Odômetro Inteligente**: Registro de litros e valor na bomba, odômetro integrado via ECU (PID 0131) ou manual, cálculo de km rodados e custo real por quilômetro.
 - **Mapas de Calor de Trajetos**: Visualização Leaflet/OpenStreetMap colorida por intensidade de consumo e trânsito.
 
-### Novidades da `v2.5.0`
-- Fim da duplicação de sessões `"Partida do motor"`, cut-off real via `PID 0145` (`relTps`) + `lambdaCmd >= 1.85`, baseline adaptativo de STFT, indicador de cobertura `PID 0131`, backup compactado e script local privacy-safe [`scripts/analyze_backup.py`](scripts/analyze_backup.py) (nunca imprime coordenadas GPS).
+### Novidades da `v2.5.0` → `v2.6.0`
+- **`v2.6.0` — Motor Químico v2 & Editor em Cascata**: análise em **cruzeiro estável** (`>= 80°C`, Closed Loop, `λ 0,97–1,03`, `>= 20 km/h`, `1400–3000 RPM`, `load 18–55%`, `|ΔTPS| <= 1,5%`) com estatística robusta (`mediana + média aparada 15%`), IQR/confiança e alerta de entrada falsa de ar (**Lenta vs. Cruzeiro** `> +6,0%`); purga de **`15 km / 1,5 L`**; **desconvolução de tanque parcial** (mistura no tanque vs. estimativa isolada da bomba); **âncora `PID 0131`** para vínculo automático de levas; **detector automático de troca de lote** (`ΔSTFT >= 3,5%`); e **editor completo de abastecimento/odômetro** com recálculo em cascata (`deltaKm`, `pumpKml`, `costPerKm`, `lastKnownOdoKm` e `odoOffset`).
+- **`v2.5.0` — Core & Diagnóstico**: fim da duplicação de sessões `"Partida do motor"`, cut-off real via `PID 0145` (`relTps`) + `lambdaCmd >= 1.85`, baseline adaptativo de STFT, indicador de cobertura `PID 0131`, backup compactado e script local privacy-safe [`scripts/analyze_backup.py`](scripts/analyze_backup.py) (nunca imprime coordenadas GPS; atualizado na `v2.6.0` com a seção Motor Químico v2).
 - Documentação viva: [`docs/MEMORIA_PROJETO.md`](docs/MEMORIA_PROJETO.md), [`docs/EVOLUTION.md`](docs/EVOLUTION.md) e [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
