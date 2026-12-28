@@ -1,9 +1,9 @@
 {
-  "version": "2.6.0",
+  "version": "2.6.1",
   "minCompatibleVersion": "1.0.0",
   "schemaVersion": 2,
   "minCompatibleSchema": 1,
   "requiresReinstall": false,
   "downloadUrl": "https://wagnerglorenz.github.io/OpenOBD-Pulse/",
-  "notes": "Editor completo de abastecimento/odômetro com recálculo em cascata, Motor Químico v2 (cruzeiro estável + mediana/média aparada + IQR + lenta vs. cruzeiro), purga 15 km / 1,5 L, desconvolução de tanque parcial, âncora PID 0131, detector de troca de lote e ranking de postos evoluído."
+  "notes": "APK Android com chave de assinatura fixa + atualização unificada automática (Android e iPhone) via GitHub Pages com cache offline."
 }

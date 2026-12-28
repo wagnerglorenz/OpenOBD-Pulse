@@ -33,6 +33,8 @@ O **APK Android nativo (Capacitor)** resolve esse limite sem abrir mão da priva
 - **Notificação silenciosa com botão `⏹ Parar`**: controle rápido para encerrar a sessão a qualquer momento.
 - **Encerramento limpo (`START_NOT_STICKY` + `stopWithTask="true"`)**: ao fechar o aplicativo pelos recentes, o serviço, o Bluetooth e o GPS param imediatamente — **0% de consumo de bateria** em segundo plano.
 - **Bluetooth Classic SPP nativo (`RFCOMM ELM327`) + GPS nativo**: conexão direta ao scanner OBD-II sem depender do Web Serial do Chrome.
+- **Atualização unificada Android + iPhone**: o APK aponta para `https://wagnerglorenz.github.io/OpenOBD-Pulse/` com fallback offline via Service Worker, então melhorias de tela/cálculos atualizam automaticamente nos dois sistemas ao abrir o app.
+- **Assinatura fixa no APK (`v2.6.1+`)**: compilado em `release` com chave permanente nos *GitHub Secrets* — quando houver atualização nativa, o novo APK instala por cima mantendo 100% dos dados locais.
 - **Onde baixar o APK**: disponível em **GitHub Releases** (compilado automaticamente pelo workflow `build-android-apk.yml`).
 
 ---

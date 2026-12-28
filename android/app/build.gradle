@@ -1,4 +1,24 @@
+import groovy.json.JsonSlurper
+
 apply plugin: 'com.android.application'
+
+def appVersionName = "2.6.1"
+def appVersionCode = 20601
+try {
+    def verFile = file('../../version.json')
+    if (verFile.exists()) {
+        def parsed = new JsonSlurper().parse(verFile)
+        if (parsed?.version) {
+            appVersionName = parsed.version.toString().trim()
+            def parts = appVersionName.tokenize('.').collect { it.toInteger() }
+            if (parts.size() >= 3) {
+                appVersionCode = parts[0] * 10000 + parts[1] * 100 + parts[2]
+            }
+        }
+    }
+} catch (Exception ignored) {}
+
+def releaseKeystorePath = System.getenv("OPENOBD_KEYSTORE_FILE")
 
 android {
     namespace "com.wagnerlorenz.openobdpulse"
@@ -7,8 +27,8 @@ android {
         applicationId "com.wagnerlorenz.openobdpulse"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +36,23 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (releaseKeystorePath) {
+                storeFile file(releaseKeystorePath)
+                storePassword System.getenv("OPENOBD_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("OPENOBD_KEY_ALIAS")
+                keyPassword System.getenv("OPENOBD_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (releaseKeystorePath) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }

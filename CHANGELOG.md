@@ -4,6 +4,13 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v2.6.1] - 2026-12-28
+### Adicionado & Melhorado
+- **APK Android Assinado com Chave Fixa (`android/app/build.gradle`, `.github/workflows/build-android-apk.yml`)**: Pipeline atualizado para `assembleRelease` com keystore permanente armazenada em *GitHub Secrets* e `versionCode` / `versionName` derivados automaticamente de `version.json`, permitindo instalar futuras atualizações nativas diretamente por cima sem perder dados locais.
+- **Atualização Unificada Android + iPhone (`capacitor.config.json`)**: O APK agora aponta para `https://wagnerglorenz.github.io/OpenOBD-Pulse/` com `errorPath: "index.html"` e cache offline do Service Worker (`openobd-pulse-v19`), mantendo a mesma versão atualizada automaticamente tanto no APK Android quanto na PWA do iPhone (Safari/Bluefy).
+
+---
+
 ## [v2.6.0] - 2026-12-28
 ### Adicionado & Melhorado
 - **Editor Completo de Abastecimento & Odômetro com Recálculo em Cascata (`index.html`)**: `#editRefuelStationModal` ampliado para editar posto, combustível, odômetro, data/hora local, litros, preço R$/L, total R$ (sincronização bidirecional), riscos antes e tanque cheio; `recalculateVehicleRefuelsCascade()` recalcula `deltaKm`, `pumpKml`, `costPerKm`, `lastKnownOdoKm` e `odoOffset` (pelo `PID 0131` mais próximo) ao editar ou excluir registros.

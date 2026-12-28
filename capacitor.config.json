@@ -2,6 +2,12 @@
   "appId": "com.wagnerlorenz.openobdpulse",
   "appName": "OpenOBD Pulse",
   "webDir": "www",
+  "server": {
+    "url": "https://wagnerglorenz.github.io/OpenOBD-Pulse/",
+    "androidScheme": "https",
+    "errorPath": "index.html",
+    "allowNavigation": ["wagnerglorenz.github.io"]
+  },
   "android": {
     "allowMixedContent": true
   }
