@@ -1179,7 +1179,7 @@
           <div id="terminalOutput" class="mt-2 h-32 overflow-y-auto mono text-[10px] space-y-1 text-slate-300"></div>
           <div class="mt-2 pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <button id="btnCheckUpdateManual" type="button" class="px-2.5 py-1.5 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/40 text-[11px] font-semibold">
-              🔄 Verificar Atualização (<span id="appVersionBadge">v2.6.2</span>)
+              🔄 Verificar Atualização (<span id="appVersionBadge">v2.6.3</span>)
             </button>
             <button id="btnResetVehicles" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 text-[11px] font-semibold">
               🔄 Resetar veículos e configuração inicial
@@ -1197,7 +1197,7 @@
             <img src="./icon.svg" class="w-11 h-11 rounded-xl border border-slate-700" alt="OpenOBD Pulse" />
             <div>
               <h2 class="text-base font-black text-white">OPEN<span class="text-cyan-400">OBD</span> <span class="text-emerald-400">PULSE</span></h2>
-              <p class="text-xs text-emerald-300 font-bold">Versão instalada: <span id="aboutAppVersion">v2.6.2</span></p>
+              <p class="text-xs text-emerald-300 font-bold">Versão instalada: <span id="aboutAppVersion">v2.6.3</span></p>
             </div>
           </div>
           <button id="btnCheckUpdateAbout" type="button" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs">
@@ -1475,10 +1475,17 @@
       }
       const bBtn = document.getElementById('btnToggleBgAudio');
       if (bBtn) {
-        bBtn.textContent = appState.bgAudioEnabled ? '🔋 2º Plano: ON' : '🔋 2º Plano: OFF';
-        bBtn.className = appState.bgAudioEnabled
-          ? 'px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold'
-          : 'px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-semibold';
+        if (getNativeBg()) {
+          bBtn.textContent = '🔋 2º Plano Nativo: Automático';
+          bBtn.title = 'Ativado automaticamente no app Android sem interferir na música';
+          bBtn.className = 'px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 font-semibold';
+        } else {
+          bBtn.textContent = appState.bgAudioEnabled ? '🔋 2º Plano: ON' : '🔋 2º Plano: OFF';
+          bBtn.title = '';
+          bBtn.className = appState.bgAudioEnabled
+            ? 'px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold'
+            : 'px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-semibold';
+        }
       }
       const vBtn = document.getElementById('btnToggleVoiceAlerts');
       if (vBtn) {
@@ -3671,14 +3678,18 @@
     function startNewSession(reason, routeTag = '', routeType = '', isGpsOnly = false) {
       const now = new Date();
       const latest = appState.sessions[0];
+      const gapMs = latest ? (now.getTime() - new Date(latest.endedAt || latest.startedAt).getTime()) : Infinity;
+      const isEngineOffClose = latest && (latest.closeReason === 'Motor desligado' || latest.closeReason === 'Chave desligada');
+      const maxResumeGapMs = isEngineOffClose ? 45000 : 180000;
       if (
         latest &&
         latest.autoClosed &&
         latest.vehicleId === getActiveVehicleId() &&
         Boolean(latest.isGpsOnly) === Boolean(isGpsOnly) &&
-        (now.getTime() - new Date(latest.endedAt || latest.startedAt).getTime()) < 300000
+        gapMs < maxResumeGapMs
       ) {
         latest.autoClosed = false;
+        latest.closeReason = null;
         latest.endedAt = now.toISOString();
         appState.currentSessionId = latest.id;
         document.getElementById('sessionLabel').textContent = `${latest.routeTag ? latest.routeTag + ' • ' : ''}${latest.label}`;
@@ -3959,11 +3970,16 @@
       if (cur && cur.rows && cur.rows.length > 0) {
         cur.endedAt = new Date().toISOString();
         cur.autoClosed = Boolean(autoClosed);
+        cur.closeReason = reason;
         finalizeAndTagTrip(cur);
       }
-      if (stopNativeService) {
-        const native = getNativeBg();
-        if (native) native.stopService?.().catch(() => {});
+      const native = getNativeBg();
+      if (native) {
+        if (stopNativeService) {
+          native.stopService?.().catch(() => {});
+        } else {
+          native.updateNotification?.({ title: 'OpenOBD Pulse', text: `${reason} — aguardando próxima partida` }).catch(() => {});
+        }
       }
       appState.currentSessionId = null;
       appState.wasEngineRunning = false;
@@ -5114,7 +5130,7 @@
         if (!rRpm) {
           // ECU desligada -> Standby inteligente (Estado 2/4)
           appState.ecuOffCount = (appState.ecuOffCount || 0) + 1;
-          if (appState.ecuOffCount >= 6 && appState.currentSessionId) {
+          if (appState.ecuOffCount >= 2 && appState.currentSessionId) {
             closeActiveTrip('Chave desligada', true);
           }
           const atrv = cleanElmText(await sendObdCommand('ATRV', 2000));
@@ -5537,7 +5553,7 @@
       );
     }
 
-    const APP_VERSION = '2.6.2';
+    const APP_VERSION = '2.6.3';
     const LOCAL_SCHEMA_VERSION = 2;
     let swRegistrationRef = null;
 
@@ -5550,6 +5566,7 @@
       if (!box) return;
 
       const fallback = [
+        { ver: 'v2.6.3', items: ['Selo passivo "2º Plano Nativo: Automático" no APK Android (sem conflito com música)', 'Detecção mais rápida de chave desligada e separação correta de viagens após desligar o carro (janela de 45s vs 3 min p/ Bluetooth)'] },
         { ver: 'v2.6.2', items: ['Ícone oficial do OpenOBD Pulse no Android (ícone adaptativo com fundo #0B0F17) e splash screen escura em todas as resoluções'] },
         { ver: 'v2.6.1', items: ['APK Android assinado com chave fixa (atualizações nativas instalam por cima sem perder dados)', 'Atualização unificada Android + iPhone: app carrega automaticamente a versão mais recente do GitHub Pages com cache offline'] },
         { ver: 'v2.6.0', items: ['Editor completo de abastecimento e odômetro com recálculo em cascata (deltaKm, km/L, R$/km, odoOffset)', 'Motor Químico v2: filtro de cruzeiro estável, mediana + média aparada (15%), IQR e diagnóstico lenta vs. cruzeiro', 'Separação automática de levas ancorada no PID 0131, purga de 15 km / 1,5 L e desconvolução de tanque parcial', 'Detector automático de troca de lote não registrada e ranking de postos com etanol isolado e confiança'] },
@@ -5797,6 +5814,10 @@
         }
       });
       document.getElementById('btnToggleBgAudio')?.addEventListener('click', () => {
+        if (getNativeBg()) {
+          showToast('🔋 No APK Android, o 2º plano nativo já funciona automaticamente (sem interferir na música).');
+          return;
+        }
         appState.bgAudioEnabled = !appState.bgAudioEnabled;
         if (appState.bgAudioEnabled) {
           startSilentBgAudio();

@@ -4,6 +4,17 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v2.6.3] - 2026-12-28
+### Corrigido & Melhorado
+- **2º Plano Nativo Automático na Interface (`index.html`)**: No APK Android, o botão `🔋 2º Plano: OFF/ON` agora exibe um selo informativo **`🔋 2º Plano Nativo: Automático`** (sem acionar áudio silencioso nem disputar foco com a música); o botão continua ativo apenas na PWA de navegador.
+- **Detecção Rápida de Motor/Chave Desligada e Fim da Mistura de Viagens (`index.html`)**:
+  - `closeActiveTrip` salva `closeReason` e atualiza a notificação nativa do Android (`"<motivo> — aguardando próxima partida"`).
+  - `startNewSession` reduz a janela de retomada após `Motor desligado` / `Chave desligada` para **45 segundos** (evita apagar o sinal no semáforo sem juntar viagens quando você desliga o carro e volta após 3 minutos); para falhas rápidas de Bluetooth mantém **3 minutos**.
+  - Limite de falhas consecutivas de `010C` (`ecuOffCount`) reduzido de `6` para `2` leituras (~10–15s).
+- **Service Worker (`sw.js`)**: Cache atualizado para `openobd-pulse-v21`.
+
+---
+
 ## [v2.6.2] - 2026-12-28
 ### Visual & Android
 - **Ícone Oficial no Instalador e Launcher Android (`android/app/src/main/res/mipmap-*`, `ic_launcher_background.xml`)**: Substituídos os ícones padrão do Capacitor pelo ícone oficial do **OpenOBD Pulse** (`icon-512.png`) em todas as densidades (`mdpi` a `xxxhdpi`), com fundo adaptativo escuro `#0B0F17`, versão circular e zona segura de 66%.
