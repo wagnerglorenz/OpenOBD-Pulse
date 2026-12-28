@@ -1,0 +1,8 @@
+{
+  "appId": "com.wagnerlorenz.openobdpulse",
+  "appName": "OpenOBD Pulse",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  }
+}

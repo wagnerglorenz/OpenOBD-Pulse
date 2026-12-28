@@ -878,9 +878,14 @@
               </div>
               <p class="text-[10px] text-slate-400">Todas as viagens desde o último abastecimento são acumuladas nesta leva. A análise química libera após a 3ª viagem válida.</p>
             </div>
-            <button id="btnScanFuelMixture" class="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs">
-              🧪 Analisar Mistura Agora
-            </button>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btnCalibrateStftBaseline" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 font-bold text-xs" title="Usar o STFT médio da leva atual como referência para comparar futuros postos">
+                🎯 Calibrar Ref. STFT
+              </button>
+              <button id="btnScanFuelMixture" class="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs">
+                🧪 Analisar Mistura Agora
+              </button>
+            </div>
           </div>
 
           <div id="activeBatchDossierBox" class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2 text-xs"></div>
@@ -1108,14 +1113,19 @@
       </section>
 
       <section class="card p-3.5 space-y-2.5">
-        <h3 class="text-sm font-bold text-white">Viagens Gravadas no Celular</h3>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-white">Viagens Gravadas no Celular</h3>
+          <button id="btnMergeDuplicateTrips" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 text-[11px] font-semibold">
+            🧹 Mesclar partidas duplicadas
+          </button>
+        </div>
         <div id="sessionsList" class="space-y-2 text-xs"></div>
         <details class="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
           <summary class="cursor-pointer text-[11px] font-semibold text-slate-400">🛠️ Avançado: Log técnico serial &amp; reset de fábrica</summary>
           <div id="terminalOutput" class="mt-2 h-32 overflow-y-auto mono text-[10px] space-y-1 text-slate-300"></div>
           <div class="mt-2 pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <button id="btnCheckUpdateManual" type="button" class="px-2.5 py-1.5 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/40 text-[11px] font-semibold">
-              🔄 Verificar Atualização (<span id="appVersionBadge">v2.4.0</span>)
+              🔄 Verificar Atualização (<span id="appVersionBadge">v2.5.0</span>)
             </button>
             <button id="btnResetVehicles" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 text-[11px] font-semibold">
               🔄 Resetar veículos e configuração inicial
@@ -1133,7 +1143,7 @@
             <img src="./icon.svg" class="w-11 h-11 rounded-xl border border-slate-700" alt="OpenOBD Pulse" />
             <div>
               <h2 class="text-base font-black text-white">OPEN<span class="text-cyan-400">OBD</span> <span class="text-emerald-400">PULSE</span></h2>
-              <p class="text-xs text-emerald-300 font-bold">Versão instalada: <span id="aboutAppVersion">v2.4.0</span></p>
+              <p class="text-xs text-emerald-300 font-bold">Versão instalada: <span id="aboutAppVersion">v2.5.0</span></p>
             </div>
           </div>
           <button id="btnCheckUpdateAbout" type="button" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs">
@@ -1254,6 +1264,12 @@
   <script>
     const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const IS_STANDALONE = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+    function getNativeBg() {
+      return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.OpenObdBackground)
+        ? window.Capacitor.Plugins.OpenObdBackground
+        : null;
+    }
+    const NATIVE_BG = getNativeBg();
 
     const SPP_UUID = '00001101-0000-1000-8000-00805f9b34fb';
     const STORAGE_KEY = 'civic2007_obd_sessions_v2';
@@ -1343,11 +1359,13 @@
       hudHeading: 0,
       prevGpsForHeading: null,
       hudOpen: false,
+      lastNotifUpdateMs: 0,
+      nativeListenersReady: false,
       lastMetrics: {
         rpm: 0, speed: 0, gear: 'N', maf: 0, fuelLh: 0, fuelKml: 0,
         lambdaReal: 0, wbMa: 0, afr: 0, lambdaCmd: 0, lambdaDiff: 0,
         stft: 0, fuelSys: '--', timing: 0, load: 0, absLoad: 0,
-        map: 0, vePct: 0, tps: 0, pedal: 0, coolant: 0, iat: 0,
+        map: 0, vePct: 0, tps: 0, relTps: null, pedal: 0, coolant: 0, iat: 0,
         ecuVolt: 0, o2v: 0, baro: 0, egr: 0, evap: 0, ecuDist0131: null, tankPct: null
       }
     };
@@ -1664,6 +1682,21 @@
       return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
+    function isCutOffSample(r) {
+      if ((r.speed || 0) <= 20) return false;
+      if ((r.lambdaCmd || 0) >= 1.85 && (r.rpm || 0) > 1100) return true;
+      if (typeof r.relTps === 'number' && r.relTps <= 2.5) return true;
+      if (typeof r.tps === 'number' && r.tps <= 1.5) return true;
+      if (typeof r.tps === 'number' && r.tps <= 15.0 && (r.load ?? 99) <= 18 && (r.stft === 0 || (r.lambdaReal || 1) >= 1.1)) return true;
+      return false;
+    }
+
+    function isHarshSample(r) {
+      if ((r.rpm || 0) > 3200) return true;
+      if (typeof r.relTps === 'number') return r.relTps > 55;
+      return (r.tps || 0) > 45;
+    }
+
     function summarizeSession(s) {
       const rows = s.rows || [];
       let distKm = 0, liters = 0, totalSec = 0, idleSec = 0, idleLiters = 0, stops = 0;
@@ -1694,8 +1727,8 @@
           idleLiters += flh * (dt / 3600);
           if (moving) { stops++; moving = false; }
         }
-        if (spd > 20 && typeof r.tps === 'number' && r.tps <= 1.5) cutOffSec += dt;
-        if ((r.tps || 0) > 65 || (r.rpm || 0) > 3200) harshSec += dt;
+        if (isCutOffSample(r)) cutOffSec += dt;
+        if (isHarshSample(r)) harshSec += dt;
       }
       const idlePct = totalSec > 0 ? (idleSec * 100) / totalSec : 0;
       const harshPct = totalSec > 0 ? (harshSec * 100) / totalSec : 0;
@@ -1743,7 +1776,11 @@
     async function idbDeleteTrip(id) {
       try {
         const db = await idbOpen();
-        db.transaction('trips', 'readwrite').objectStore('trips').delete(id);
+        await new Promise((res, rej) => {
+          const tx = db.transaction('trips', 'readwrite');
+          tx.objectStore('trips').delete(id);
+          tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+        });
       } catch {}
     }
     async function idbGetAllTrips() {
@@ -1826,7 +1863,7 @@
       '0121': 'Dist. MIL Acesa', '012C': 'EGR Comandada', '012E': 'Purga EVAP',
       '012F': 'Nível Tanque %', '0131': 'Dist. Pós-Reset', '0133': 'Pressão Baro',
       '0134': 'Wideband O2 (mA)', '0142': 'Tensão ECU', '0143': 'Carga Absoluta',
-      '0144': 'Lambda Alvo', '0149': 'Posição Pedal D', '014C': 'Atuador Borboleta'
+      '0144': 'Lambda Alvo', '0145': 'Borboleta Relativa', '0149': 'Posição Pedal D', '014C': 'Atuador Borboleta'
     };
 
     function isPidSupported(pid) {
@@ -2235,7 +2272,7 @@
     function calcSessionsSince(isoDate) {
       const minTs = isoDate ? new Date(isoDate).getTime() : 0;
       let km = 0, liters = 0;
-      for (const s of appState.sessions) {
+      for (const s of getVehicleSessions()) {
         if (new Date(s.startedAt).getTime() >= minTs && s.rows?.length > 1) {
           const sum = summarizeSession(s);
           km += sum.distKm;
@@ -2286,7 +2323,7 @@
       if (statusEl) statusEl.innerHTML = '⏳ Consultando odômetro na ECU do Civic (PID 0131)...';
 
       let ecuKm = null;
-      if (appState.mode === 'SERIAL' && appState.serialPort) {
+      if ((appState.mode === 'SERIAL' && appState.serialPort) || appState.mode === 'NATIVE_SPP') {
         const wasLive = appState.liveRunning;
         appState.diagBusy = true;
         await new Promise((r) => setTimeout(r, 200));
@@ -2354,45 +2391,48 @@
     // Calcula % de Gasolina Pura vs % de Álcool Anidro pela física estequiométrica do R18A1 (mapa base E25 + Sonda Wideband 0134 + STFT 0106)
     function estimateFuelMixtureFromEcu(stft, lambdaReal = 1.0, lambdaCmd = 1.0) {
       // No Honda R18A1 a gasolina (mapa base E25 = AFR 13.28), cada +1% de etanol exige ~+0.43% de pulso de injeção (STFT) para manter Lambda 1.000
+      const base = (typeof getActiveVehicle === 'function' ? getActiveVehicle()?.stftBaseline : 0) || 0;
+      const adjStft = (stft || 0) - base;
       const lamErrPct = ((lambdaReal - lambdaCmd) || 0) * 100;
-      const effectiveTrim = (stft || 0) + (lamErrPct * 0.8);
+      const effectiveTrim = adjStft + (lamErrPct * 0.8);
       const rawEth = 26.5 + (effectiveTrim / 0.43);
       const ethanolPct = Math.min(65, Math.max(18, Math.round(rawEth)));
       const gasPct = 100 - ethanolPct;
+      const baseNote = base !== 0 ? ` (ref. calibrada: ${base > 0 ? '+' : ''}${base.toFixed(1)}%)` : '';
 
       let qualityLabel = 'Padrão RS (E30–E32)';
       let badgeClass = 'px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px]';
-      let verdict = 'Mistura equilibrada dentro do padrão atual do RS.';
+      let verdict = `Mistura equilibrada dentro do padrão atual do RS.${baseNote}`;
       let score = 9.0;
 
-      if (stft < -8.5) {
-        qualityLabel = '⚠️ Suspeita de Solvente / Rrica';
+      if (adjStft < -8.5) {
+        qualityLabel = '⚠️ Suspeita de Solvente / Rica';
         badgeClass = 'px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px]';
-        verdict = `ECU tirando muito combustível (STFT ${stft.toFixed(1)}%). Indício de hidrocarboneto pesado/solvente ou regulador.`;
+        verdict = `ECU tirando muito combustível (STFT ajustado ${adjStft.toFixed(1)}%${baseNote}). Indício de hidrocarboneto pesado/solvente ou regulador.`;
         score = 4.0;
       } else if (ethanolPct <= 28) {
         qualityLabel = `🏆 Gasolina Forte (E${ethanolPct})`;
         badgeClass = 'px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-[10px]';
-        verdict = `Alta proporção de gasolina pura (${gasPct}% Gasolina / ${ethanolPct}% Álcool). Rende mais km/L!`;
+        verdict = `Alta proporção de gasolina pura (${gasPct}% Gasolina / ${ethanolPct}% Álcool). Rende mais km/L!${baseNote}`;
         score = 9.8;
       } else if (ethanolPct <= 32) {
         qualityLabel = `✅ Padrão RS (E${ethanolPct})`;
         badgeClass = 'px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px]';
-        verdict = `Mistura normal do RS (${gasPct}% Gasolina / ${ethanolPct}% Álcool).`;
+        verdict = `Mistura normal do RS (${gasPct}% Gasolina / ${ethanolPct}% Álcool).${baseNote}`;
         score = 8.8;
       } else if (ethanolPct <= 36) {
         qualityLabel = `🟠 Álcool Acima (E${ethanolPct})`;
         badgeClass = 'px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px]';
-        verdict = `Álcool elevado (${ethanolPct}% Álcool / apenas ${gasPct}% Gasolina). Aumenta o consumo em ~4% a 7%.`;
+        verdict = `Álcool elevado (${ethanolPct}% Álcool / apenas ${gasPct}% Gasolina). Aumenta o consumo em ~4% a 7%.${baseNote}`;
         score = 6.5;
       } else {
         qualityLabel = `🚨 Excesso de Álcool (E${ethanolPct})`;
         badgeClass = 'px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px]';
-        verdict = `Alerta! STFT em +${stft.toFixed(1)}% indica ~${ethanolPct}% de álcool na gasolina (possível combustível batizado).`;
+        verdict = `Alerta! STFT ajustado em ${adjStft > 0 ? '+' : ''}${adjStft.toFixed(1)}%${baseNote} indica ~${ethanolPct}% de álcool na gasolina (possível combustível batizado).`;
         score = 3.5;
       }
 
-      return { gasPct, ethanolPct, stft: +(stft || 0).toFixed(1), qualityLabel, badgeClass, verdict, score };
+      return { gasPct, ethanolPct, stft: +(stft || 0).toFixed(1), baseline: +base.toFixed(1), adjStft: +adjStft.toFixed(1), qualityLabel, badgeClass, verdict, score };
     }
 
     const MIN_TRIP_KM_FOR_FUEL = 0.30;
@@ -2509,7 +2549,8 @@
       badge.className = mix.badgeClass;
       gasBar.style.width = `${mix.gasPct}%`;
       ethBar.style.width = `${mix.ethanolPct}%`;
-      tech.innerHTML = `<b>${sourceText}</b> • Correção STFT: <b>${mix.stft > 0 ? '+' : ''}${mix.stft}%</b> → ${mix.verdict}`;
+      const baseTxt = mix.baseline ? ` (ajustado ${mix.adjStft > 0 ? '+' : ''}${mix.adjStft}% • base ${mix.baseline > 0 ? '+' : ''}${mix.baseline}%)` : '';
+      tech.innerHTML = `<b>${sourceText}</b> • Correção STFT: <b>${mix.stft > 0 ? '+' : ''}${mix.stft}%</b>${baseTxt} → ${mix.verdict}`;
     }
 
     // Mede a mistura na ECU ao vivo ou pelas amostras quentes (Closed Loop) após o abastecimento
@@ -2531,7 +2572,7 @@
       }
 
       // 1) Se conectado ao OBDII, tenta ler STFT (0106) + Wideband (0134) + Água (0105) + Loop (0103) ao vivo
-      if (appState.mode === 'SERIAL' && appState.serialPort) {
+      if ((appState.mode === 'SERIAL' && appState.serialPort) || appState.mode === 'NATIVE_SPP') {
         const wasLive = appState.liveRunning;
         appState.diagBusy = true;
         await new Promise((r) => setTimeout(r, 200));
@@ -2760,7 +2801,7 @@
           totalMin += sum.totalMin;
           if (isValidFuelTrip) {
             for (const r of (s.rows || [])) {
-              if ((r.coolant || 0) >= 72 && (r.rpm || 0) > 500 && typeof r.stft === 'number') {
+              if ((r.coolant || 0) >= 72 && (r.rpm || 0) > 500 && typeof r.stft === 'number' && r.fuelSys === 'Closed Loop' && (r.lambdaCmd || 1) < 1.5) {
                 warmRows.push(r);
               }
             }
@@ -2890,6 +2931,12 @@
           scanBtn.textContent = '🧪 Analisar Mistura Agora';
           scanBtn.className = 'px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs';
         }
+      }
+
+      const calBtn = document.getElementById('btnCalibrateStftBaseline');
+      if (calBtn) {
+        const stftBase = getActiveVehicle()?.stftBaseline || 0;
+        calBtn.textContent = stftBase !== 0 ? `🎯 Ref. STFT: ${stftBase > 0 ? '+' : ''}${stftBase.toFixed(1)}%` : '🎯 Calibrar Ref. STFT';
       }
 
       if (dosBox) {
@@ -3176,7 +3223,6 @@
         rows: []
       };
       appState.sessions.unshift(sess);
-      if (appState.sessions.length > 50) appState.sessions.pop();
       appState.currentSessionId = id;
       appState.matrix = {};
       document.getElementById('sessionLabel').textContent = `${routeTag ? routeTag + ' • ' : ''}${sess.label}`;
@@ -3427,12 +3473,16 @@
       if (sess.routeTag) showToast(`🏁 Rota concluída: ${sess.routeTag}`);
     }
 
-    function closeActiveTrip(reason = 'Viagem encerrada', autoClosed = false) {
+    function closeActiveTrip(reason = 'Viagem encerrada', autoClosed = false, stopNativeService = false) {
       const cur = getCurrentSession();
       if (cur && cur.rows && cur.rows.length > 0) {
         cur.endedAt = new Date().toISOString();
         cur.autoClosed = Boolean(autoClosed);
         finalizeAndTagTrip(cur);
+      }
+      if (stopNativeService) {
+        const native = getNativeBg();
+        if (native) native.stopService?.().catch(() => {});
       }
       appState.currentSessionId = null;
       appState.wasEngineRunning = false;
@@ -3526,7 +3576,8 @@
       let voiceMsg = `Mantenha assim, ritmo ideal neste trecho.`;
       let cooldown = 65000;
 
-      if (m.tps > 6 && (nearest.tps ?? 99) <= 2 && (nearest.speed || 0) > 20) {
+      const curThrottle = typeof m.relTps === 'number' ? m.relTps : (m.tps || 0);
+      if (!isCutOffSample(m) && curThrottle > 6 && isCutOffSample(nearest) && (nearest.speed || 0) > 20) {
         state = 'CUTOFF';
         uiMsg = `👻 Tire o pé agora para aproveitar o freio-motor como na sua melhor viagem.`;
         voiceMsg = `Tire o pé do acelerador para aproveitar o freio motor.`;
@@ -3568,7 +3619,14 @@
           if (now - at.movingSinceMs >= 5000) {
             at.active = true;
             const cur = getCurrentSession();
-            if (!cur || cur.rows.length > 5) startNewSession('Rota automática (movimento)');
+            if (cur && cur.reason === 'Partida do motor') {
+              cur.reason = 'Rota automática (movimento)';
+              const sessLbl = document.getElementById('sessionLabel');
+              if (sessLbl) sessLbl.textContent = `${cur.routeTag ? cur.routeTag + ' • ' : ''}${cur.label}`;
+              saveSessions();
+            } else if (!cur) {
+              startNewSession('Rota automática (movimento)');
+            }
             if (badge) {
               badge.textContent = '🟢 Rota automática gravando';
               badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
@@ -3912,8 +3970,9 @@
       setTxt('hudAvgKml', sum.kml > 0 ? `${sum.kml.toFixed(1)} km/L` : '-- km/L');
       const he = document.getElementById('hudEcoScore');
       if (he) {
-        const isCutOff = m.speed > 20 && m.tps <= 1.5;
-        const ecoPct = isCutOff ? 100 : Math.max(15, Math.min(100, Math.round(95 - (m.tps * 0.7) - Math.max(0, m.rpm - 2400) / 40)));
+        const isCutOff = isCutOffSample(m);
+        const ecoThr = typeof m.relTps === 'number' ? m.relTps : (m.tps || 0);
+        const ecoPct = isCutOff ? 100 : Math.max(15, Math.min(100, Math.round(95 - (ecoThr * 0.7) - Math.max(0, m.rpm - 2400) / 40)));
         he.textContent = isCutOff ? '⚡ Cut-Off' : `${ecoPct}%`;
         he.className = isCutOff ? 'text-cyan-300' : ecoPct >= 70 ? 'text-emerald-300' : ecoPct >= 45 ? 'text-amber-300' : 'text-rose-400';
       }
@@ -3952,10 +4011,29 @@
         return;
       }
       const price = parseFloat(document.getElementById('fuelPriceInput')?.value || '6.15') || 6.15;
-      box.innerHTML = vehSessions.map((s) => {
+      const getLast0131 = (sess) => {
+        const rs = sess?.rows || [];
+        for (let k = rs.length - 1; k >= 0; k--) {
+          if (typeof rs[k].ecuDist0131 === 'number') return rs[k].ecuDist0131;
+        }
+        return null;
+      };
+      box.innerHTML = vehSessions.map((s, i) => {
         const isCur = s.id === appState.currentSessionId;
         const sum = summarizeSession(s);
         const ecoColor = sum.ecoScore >= 80 ? 'text-emerald-300 bg-emerald-500/15' : sum.ecoScore >= 60 ? 'text-amber-300 bg-amber-500/15' : 'text-rose-300 bg-rose-500/15';
+        const lastRow = (s.rows && s.rows.length) ? s.rows[s.rows.length - 1] : null;
+        const cutInMotion = !isCur && lastRow && (lastRow.speed || 0) >= 10;
+        let unrecordedKm = 0;
+        const prevS = vehSessions[i + 1];
+        if (prevS && !s.isGpsOnly && !prevS.isGpsOnly) {
+          const curLast31 = getLast0131(s);
+          const prevLast31 = getLast0131(prevS);
+          if (curLast31 !== null && prevLast31 !== null && curLast31 > prevLast31) {
+            const diff = (curLast31 - prevLast31) - sum.distKm;
+            if (diff >= 2) unrecordedKm = Math.round(diff);
+          }
+        }
         return `
           <div class="bg-slate-950 border ${isCur ? 'border-emerald-500/50' : 'border-slate-800'} rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -3964,6 +4042,8 @@
                 ${isCur ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">ATIVA</span>' : ''}
                 <span class="text-[10px] px-1.5 py-0.5 rounded ${ecoColor} font-bold">Eco ${sum.ecoScore}</span>
                 ${sum.coldTrip ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300">❄️ Motor frio</span>' : ''}
+                ${cutInMotion ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">⚠️ Corte em movimento</span>' : ''}
+                ${unrecordedKm >= 2 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">⚠️ +${unrecordedKm} km fora do registro</span>` : ''}
               </div>
               <div class="mono text-[11px] text-slate-400 mt-0.5">
                 ${sum.distKm.toFixed(2)} km • ${sum.kml.toFixed(1)} km/L • R$ ${(sum.liters * price).toFixed(2)} • ${sum.stops} paradas${sum.cutOffSec >= 5 ? ` • Cut-Off ${Math.round(sum.cutOffSec)}s` : ''}
@@ -3999,6 +4079,87 @@
       const fileName = `openobd_${s.startedAt.slice(0, 19).replace(/[:T]/g, '-')}.csv`;
       exportOrDownloadFile(new Blob([csv], { type: 'text/csv;charset=utf-8' }), fileName, 'Viagem OpenOBD Pulse', s.routeTag || s.label);
     };
+
+    async function mergeDuplicateStartSessions() {
+      const deletedIds = new Set();
+      const modifiedSessions = new Map();
+      let mergedCount = 0;
+
+      // Agrupa por veículo para evitar cruzar sessões de carros distintos
+      const byVeh = new Map();
+      for (const s of appState.sessions) {
+        const vid = s.vehicleId || 'default';
+        if (!byVeh.has(vid)) byVeh.set(vid, []);
+        byVeh.get(vid).push(s);
+      }
+
+      for (const list of byVeh.values()) {
+        list.sort((a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime());
+        let changed = true;
+        while (changed) {
+          changed = false;
+          const active = list.filter((s) => !deletedIds.has(s.id));
+          for (let i = 0; i < active.length - 1; i++) {
+            const prev = active[i];
+            const next = active[i + 1];
+            if (prev.reason !== 'Partida do motor') continue;
+            if (next.reason !== 'Rota automática (movimento)') continue;
+            if (Boolean(prev.isGpsOnly) !== Boolean(next.isGpsOnly)) continue;
+            if (summarizeSession(prev).distKm >= 0.2) continue;
+
+            const prevRows = prev.rows || [];
+            const prevEndMs = new Date(prev.endedAt || (prevRows.length ? prevRows[prevRows.length - 1].ts : prev.startedAt)).getTime();
+            const nextStartMs = new Date(next.startedAt).getTime();
+            if (isNaN(prevEndMs) || isNaN(nextStartMs) || (nextStartMs - prevEndMs) > 30000) continue;
+
+            const nextRows = next.rows || [];
+            const seenTs = new Set(nextRows.map((r) => r.ts));
+            const headRows = prevRows.filter((r) => !r.ts || !seenTs.has(r.ts));
+            const mergedRows = [...headRows, ...nextRows].sort((a, b) => new Date(a.ts || 0) - new Date(b.ts || 0));
+
+            const prevStartMs = new Date(prev.startedAt).getTime();
+            next.rows = mergedRows;
+            next.startedAt = prev.startedAt;
+            next.label = prev.label;
+            next.maxRpm = Math.max(prev.maxRpm || 0, next.maxRpm || 0);
+            next.maxSpeed = Math.max(prev.maxSpeed || 0, next.maxSpeed || 0);
+            next.maxCoolant = Math.max(prev.maxCoolant || 0, next.maxCoolant || 0);
+            if (!next.routeTag && prev.routeTag) next.routeTag = prev.routeTag;
+            if (!next.routeType && prev.routeType) next.routeType = prev.routeType;
+
+            if (prev.secTo80 !== null && prev.secTo80 !== undefined) {
+              next.secTo80 = prev.secTo80;
+            } else {
+              const hotRow = mergedRows.find((r) => (r.coolant || 0) >= 80);
+              if (hotRow?.ts) {
+                next.secTo80 = Math.max(0, Math.round((new Date(hotRow.ts).getTime() - prevStartMs) / 1000));
+              } else if (next.secTo80 !== null && next.secTo80 !== undefined) {
+                next.secTo80 = next.secTo80 + Math.max(0, Math.round((nextStartMs - prevStartMs) / 1000));
+              }
+            }
+
+            if (appState.currentSessionId === prev.id) appState.currentSessionId = next.id;
+            deletedIds.add(prev.id);
+            modifiedSessions.set(next.id, next);
+            mergedCount++;
+            changed = true;
+            break;
+          }
+        }
+      }
+
+      if (!mergedCount) {
+        showToast('Nenhuma partida duplicada encontrada.');
+        return;
+      }
+
+      for (const id of deletedIds) await idbDeleteTrip(id);
+      for (const sess of modifiedSessions.values()) await idbPutTrip(sess);
+      appState.sessions = appState.sessions.filter((s) => !deletedIds.has(s.id));
+      appState.sessions.sort((a, b) => new Date(b.startedAt) - new Date(a.startedAt));
+      renderAllSessionViews();
+      showToast(`🧹 ${mergedCount} partida(s) duplicada(s) mesclada(s)!`);
+    }
 
     window.deleteSession = (id) => {
       appState.sessions = appState.sessions.filter((x) => x.id !== id);
@@ -4091,6 +4252,17 @@
     async function sendObdCommand(cmdRaw, timeoutMs = 3000) {
       const cmd = cmdRaw.trim().toUpperCase();
       if (cmd === '04' || cmd.startsWith('04 ')) return 'BLOCKED';
+      if (appState.mode === 'NATIVE_SPP') {
+        const native = getNativeBg();
+        if (!native) return 'DISCONNECTED';
+        try {
+          const res = await native.sendObdCommand({ command: cmd, timeoutMs });
+          return res?.response || 'ERROR';
+        } catch (e) {
+          addLog('ERR', e?.message || String(e));
+          return 'ERROR';
+        }
+      }
       return new Promise(async (resolve) => {
         appState.rxBuffer = '';
         const t = setTimeout(() => {
@@ -4116,7 +4288,12 @@
     }
 
     function markDisconnected(msg) {
-      if (appState.currentSessionId) closeActiveTrip('Bluetooth desconectado', true);
+      if (appState.currentSessionId) closeActiveTrip('Bluetooth desconectado', true, true);
+      const native = getNativeBg();
+      if (native) {
+        native.disconnectSpp?.().catch(() => {});
+        native.stopService?.().catch(() => {});
+      }
       appState.liveRunning = false;
       appState.mode = 'DISCONNECTED';
       appState.bleWriteChar = null;
@@ -4190,6 +4367,68 @@
 
     async function connectSerialSPP() {
       unlockSpeechSynthesis();
+      const native = getNativeBg();
+      if (native) {
+        if (appState.connecting) return showToast('Já está conectando, aguarde...');
+        appState.connecting = true;
+        try {
+          appState.liveRunning = false;
+          if (appState.mode === 'NATIVE_SPP') {
+            try { await native.disconnectSpp?.(); } catch {}
+            appState.mode = 'DISCONNECTED';
+          }
+          try { await native.requestPermissions?.(); } catch {}
+          setConnBanner('connecting', '⏳ Listando dispositivos Bluetooth pareados...');
+          const listed = await native.listPairedBluetooth();
+          const devices = Array.isArray(listed?.devices) ? listed.devices : [];
+          if (!devices.length) {
+            markDisconnected('🔴 Nenhum dispositivo Bluetooth pareado. Pareie o scanner OBD-II nas Configurações do Android primeiro.');
+            return;
+          }
+          const savedMac = localStorage.getItem('openobd_last_bt_mac') || '';
+          const obdRe = /(obd|elm|v-?link|vgate|viecar|engie)/i;
+          const savedMatch = savedMac ? devices.find((d) => d.address === savedMac) : null;
+          let chosen = savedMatch || null;
+          if (!chosen) {
+            if (devices.length === 1) {
+              chosen = devices[0];
+            } else {
+              const autoIdx = Math.max(0, devices.findIndex((d) => obdRe.test(d.name || '')));
+              const lines = devices.map((d, i) => `${i + 1}. ${d.name || 'Dispositivo'} (${d.address})`).join('\n');
+              const pick = prompt(`Selecione o scanner OBD-II (digite o número):\n${lines}`, String(autoIdx + 1));
+              if (pick === null) {
+                markDisconnected('Conexão Bluetooth cancelada.');
+                return;
+              }
+              const idx = parseInt(pick, 10) - 1;
+              if (isNaN(idx) || idx < 0 || idx >= devices.length) {
+                markDisconnected('🔴 Número inválido. Tente conectar novamente.');
+                return;
+              }
+              chosen = devices[idx];
+            }
+          }
+          setConnBanner('connecting', `⏳ Conectando em ${chosen.name || chosen.address}...`);
+          await native.connectSpp({ address: chosen.address });
+          localStorage.setItem('openobd_last_bt_mac', chosen.address);
+          appState.mode = 'NATIVE_SPP';
+          const chip = cleanElmText(await sendObdCommand('ATZ', 3500));
+          await sendObdCommand('ATE0', 2000);
+          document.getElementById('connStatusText').textContent = 'Conectado';
+          document.getElementById('connDot').className = 'w-2 h-2 rounded-full bg-emerald-400';
+          document.getElementById('btnConnectSerial').textContent = '✅ OBDII OK (Reconectar)';
+          setConnBanner('connected', `✅ OK, você está conectado via SPP nativo! (${chip && chip !== 'TIMEOUT' ? chip : (chosen.name || 'OBDII')})`);
+          showToast('OK, você está conectado!');
+        } catch (e) {
+          addLog('ERR', e?.message || String(e));
+          markDisconnected('🔴 Não conectou via Bluetooth SPP: ' + (e?.message || e));
+          return;
+        } finally {
+          appState.connecting = false;
+        }
+        startLiveMonitoring();
+        return;
+      }
       if (!('serial' in navigator)) {
         if (IS_IOS && 'bluetooth' in navigator) {
           showToast('🍎 Navegador BLE detectado — conectando via OBD-II BLE...');
@@ -4262,6 +4501,15 @@
     }
 
     async function forgetSerialPorts() {
+      const native = getNativeBg();
+      if (native) {
+        appState.liveRunning = false;
+        localStorage.removeItem('openobd_last_bt_mac');
+        try { await native.disconnectSpp?.(); } catch {}
+        markDisconnected('🔄 Scanner salvo removido. Toque em "Conectar OBDII" para escolher outro.');
+        showToast('Dispositivo salvo limpo.');
+        return;
+      }
       if (!('serial' in navigator)) {
         showToast(IS_IOS ? 'No iPhone, gerencie o Bluetooth em Ajustes > Bluetooth.' : 'Web Serial indisponível neste navegador.');
         return;
@@ -4318,12 +4566,59 @@
         : 'px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold';
     }
 
+    async function startNativeBgService(text = 'Gravando telemetria em 2º plano') {
+      const native = getNativeBg();
+      if (!native) return;
+      try { await native.requestPermissions?.(); } catch {}
+      try { await native.startService?.({ title: 'OpenOBD Pulse', text }); } catch {}
+    }
+
+    function maybeUpdateNativeNotification(text, force = false) {
+      const native = getNativeBg();
+      if (!native || typeof native.updateNotification !== 'function') return;
+      const now = Date.now();
+      if (!force && now - (appState.lastNotifUpdateMs || 0) < 5000) return;
+      appState.lastNotifUpdateMs = now;
+      native.updateNotification({ text }).catch(() => {});
+    }
+
+    function initNativeBgListeners() {
+      const native = getNativeBg();
+      if (!native || appState.nativeListenersReady || typeof native.addListener !== 'function') return;
+      appState.nativeListenersReady = true;
+      try {
+        native.addListener('locationUpdate', (pos) => {
+          if (!pos || typeof pos.latitude !== 'number' || typeof pos.longitude !== 'number') return;
+          handleGpsPosition(pos.latitude, pos.longitude, pos.speed, pos.heading);
+        });
+        native.addListener('serviceStopped', () => {
+          if (appState.gpsOnlyRunning) {
+            clearInterval(appState.gpsOnlyTimer);
+            appState.gpsOnlyTimer = null;
+            appState.gpsOnlyRunning = false;
+            const b = document.getElementById('btnGpsOnlyMode');
+            if (b) { b.textContent = '📍 Só GPS'; b.className = 'px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-xs font-bold'; }
+          }
+          appState.liveRunning = false;
+          try { setLiveButtonUi(false); } catch {}
+          if (appState.mode === 'NATIVE_SPP') {
+            appState.mode = 'DISCONNECTED';
+            document.getElementById('connStatusText').textContent = 'Desconectado';
+            document.getElementById('connDot').className = 'w-2 h-2 rounded-full bg-rose-400';
+            document.getElementById('btnConnectSerial').textContent = '🔌 Conectar OBDII';
+          }
+          if (appState.currentSessionId) closeActiveTrip('Encerrado pela notificação', false, false);
+        });
+      } catch (e) { addLog('ERR', 'Native listeners: ' + e.message); }
+    }
+
     async function startLiveMonitoring() {
       if (appState.mode === 'DISCONNECTED') return showToast('Conecte ao OBDII primeiro.');
       if (appState.liveRunning) return;
       appState.liveRunning = true;
       const myLoop = (appState.loopId = (appState.loopId || 0) + 1);
       setLiveButtonUi(true);
+      startNativeBgService('Gravando telemetria em 2º plano');
       renderDiscoveredSensorsBox();
       if (!appState.vehicles.find((v) => v.id === getActiveVehicleId())?.supportedPids?.length) {
         discoverVehicleObdSensors(true).catch(() => {});
@@ -4366,6 +4661,7 @@
         const rLoad = isPidSupported('0104') ? extractHexBytes(await sendObdCommand('0104 1', 1800), ['41', '04']) : null;
         const rMap = isPidSupported('010B') ? extractHexBytes(await sendObdCommand('010B 1', 1800), ['41', '0B']) : null;
         const rTps = isPidSupported('0111') ? extractHexBytes(await sendObdCommand('0111 1', 1800), ['41', '11']) : null;
+        const rRelTps = isPidSupported('0145') ? extractHexBytes(await sendObdCommand('0145 1', 1800), ['41', '45']) : null;
 
         const m = appState.lastMetrics;
         if (rRpm.length >= 2) m.rpm = Math.round((256 * rRpm[0] + rRpm[1]) / 4);
@@ -4391,6 +4687,7 @@
         if (rLoad?.length >= 1) m.load = +((rLoad[0] * 100) / 255).toFixed(1);
         if (rMap?.length >= 1) m.map = rMap[0];
         if (rTps?.length >= 1) m.tps = +((rTps[0] * 100) / 255).toFixed(1);
+        if (rRelTps?.length >= 1) m.relTps = +((rRelTps[0] * 100) / 255).toFixed(1);
 
         if (slowTick) {
           const rCool = isPidSupported('0105') ? extractHexBytes(await sendObdCommand('0105 1', 1800), ['41', '05']) : null;
@@ -4489,8 +4786,9 @@
         const ecoBar = document.getElementById('cockpitEcoBar');
         const ecoLbl = document.getElementById('cockpitEcoLabel');
         if (ecoBar && ecoLbl) {
-          const isCutOff = m.speed > 20 && m.tps <= 1.5;
-          const ecoPct = isCutOff ? 100 : Math.max(15, Math.min(100, Math.round(95 - (m.tps * 0.7) - Math.max(0, m.rpm - 2400) / 40)));
+          const isCutOff = isCutOffSample(m);
+          const ecoThr = typeof m.relTps === 'number' ? m.relTps : (m.tps || 0);
+          const ecoPct = isCutOff ? 100 : Math.max(15, Math.min(100, Math.round(95 - (ecoThr * 0.7) - Math.max(0, m.rpm - 2400) / 40)));
           ecoBar.style.width = `${ecoPct}%`;
           ecoBar.className = `h-full transition-all duration-300 ${isCutOff ? 'bg-cyan-400' : ecoPct >= 70 ? 'bg-emerald-500' : ecoPct >= 45 ? 'bg-amber-400' : 'bg-rose-500'}`;
           ecoLbl.textContent = isCutOff ? '⚡ Cut-Off (Consumo Zero)' : `Eco ao vivo: ${ecoPct}%`;
@@ -4556,6 +4854,7 @@
               const tankTxt = typeof m.tankPct === 'number' ? ` • ⛽ ${m.tankPct}%` : '';
               liveStrip.textContent = `Trajeto: ${sum.distKm.toFixed(1)} km • ${sum.totalMin.toFixed(0)} min • R$ ${(sum.liters * price).toFixed(2)} • ${sum.kml > 0 ? sum.kml.toFixed(1) + ' km/L' : '--'}${tankTxt}`;
             }
+            maybeUpdateNativeNotification(`${Math.round(m.speed || appState.gps?.spd || 0)} km/h • ${sum.distKm.toFixed(1)} km • ${m.ecuVolt || '--'}V`);
             const pTherm = document.getElementById('pillThermostat');
             const pStft = document.getElementById('pillStft');
             const pCat = document.getElementById('pillCat');
@@ -4714,11 +5013,35 @@
       const sum = summarizeSession(cur);
       const strip = document.getElementById('cockpitLiveTripStrip');
       if (strip) strip.textContent = `Só GPS: ${sum.distKm.toFixed(2)} km • ${sum.totalMin.toFixed(0)} min • ${sum.stops} paradas`;
+      maybeUpdateNativeNotification(`${Math.round(spd)} km/h • ${sum.distKm.toFixed(1)} km • Só GPS`);
       if (cur.rows.length % 3 === 0 || (nowMs - (appState.lastGpsSaveMs || 0)) >= 10000) {
         appState.lastGpsSaveMs = nowMs;
         saveSessions();
       }
       if (appState.hudOpen) renderHudMap();
+    }
+
+    function handleGpsPosition(lat, lon, speedMps, heading) {
+      const spd = speedMps && speedMps > 0 ? +(speedMps * 3.6).toFixed(1) : 0;
+      if (typeof heading === 'number' && !isNaN(heading) && spd > 4) {
+        appState.hudHeading = Math.round(heading);
+      } else if (appState.prevGpsForHeading) {
+        const distM = haversineMeters(appState.prevGpsForHeading.lat, appState.prevGpsForHeading.lon, lat, lon);
+        if (distM >= 4) {
+          appState.hudHeading = Math.round(calcGpsBearing(appState.prevGpsForHeading.lat, appState.prevGpsForHeading.lon, lat, lon));
+          appState.prevGpsForHeading = { lat, lon };
+        }
+      } else {
+        appState.prevGpsForHeading = { lat, lon };
+      }
+      appState.gps = { lat: lat.toFixed(6), lon: lon.toFixed(6), spd };
+      const gpsBadge = document.getElementById('gpsBadge');
+      if (gpsBadge) {
+        gpsBadge.textContent = `📍 GPS OK`;
+        gpsBadge.className = 'px-2 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-[10px] text-emerald-300';
+      }
+      if (appState.gpsOnlyRunning) recordGpsOnlyPoint(false);
+      else if (appState.hudOpen) renderHudMap();
     }
 
     function startGpsAlwaysOn() {
@@ -4727,33 +5050,13 @@
         return;
       }
       appState.gpsWatchId = navigator.geolocation.watchPosition(
-        (pos) => {
-          const spd = pos.coords.speed ? +(pos.coords.speed * 3.6).toFixed(1) : 0;
-          const lat = pos.coords.latitude;
-          const lon = pos.coords.longitude;
-          if (typeof pos.coords.heading === 'number' && !isNaN(pos.coords.heading) && spd > 4) {
-            appState.hudHeading = Math.round(pos.coords.heading);
-          } else if (appState.prevGpsForHeading) {
-            const distM = haversineMeters(appState.prevGpsForHeading.lat, appState.prevGpsForHeading.lon, lat, lon);
-            if (distM >= 4) {
-              appState.hudHeading = Math.round(calcGpsBearing(appState.prevGpsForHeading.lat, appState.prevGpsForHeading.lon, lat, lon));
-              appState.prevGpsForHeading = { lat, lon };
-            }
-          } else {
-            appState.prevGpsForHeading = { lat, lon };
-          }
-          appState.gps = { lat: lat.toFixed(6), lon: lon.toFixed(6), spd };
-          document.getElementById('gpsBadge').textContent = `📍 GPS OK`;
-          document.getElementById('gpsBadge').className = 'px-2 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-[10px] text-emerald-300';
-          if (appState.gpsOnlyRunning) recordGpsOnlyPoint(false);
-          else if (appState.hudOpen) renderHudMap();
-        },
+        (pos) => handleGpsPosition(pos.coords.latitude, pos.coords.longitude, pos.coords.speed, pos.coords.heading),
         () => { document.getElementById('gpsBadge').textContent = '📍 Sem GPS'; },
         { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
       );
     }
 
-    const APP_VERSION = '2.4.1';
+    const APP_VERSION = '2.5.0';
     const LOCAL_SCHEMA_VERSION = 2;
     let swRegistrationRef = null;
 
@@ -4766,6 +5069,7 @@
       if (!box) return;
 
       const fallback = [
+        { ver: 'v2.5.0', items: ['Eliminada duplicação "Partida do motor" → "Rota automática (movimento)" + botão Mesclar partidas duplicadas', 'Cut-Off, aceleração forte, EcoBar e Shadow calibrados com PID 0145 (drive-by-wire)', 'Referência STFT adaptativa por veículo e filtro Closed Loop sem cut-off na mistura', 'Escopo multi-veículo, backup JSON compacto completo e badges de corte em movimento / km fora do registro (0131)', 'Ponte nativa Android Capacitor (serviço em 2º plano, GPS contínuo e Bluetooth SPP)'] },
         { ver: 'v2.4.1', items: ['Correção de distância em 2º plano usando Haversine e tempo real quando há gaps > 15s', 'Gravação direta no watchPosition no modo Só GPS + persistência ao sair da tela', 'Retomada automática de sessão (até 5 min) para evitar corridas picotadas e detecção de pausa por apps de música'] },
         { ver: 'v2.4.0', items: ['Edição do último posto (e histórico) com botão Salvar e sugestões de postos', 'Botão ℹ️ com explicação completa da fórmula estequiométrica e PIDs OBD-II (0106/0134/0144/0105)', 'Limpeza automática da análise ao reabastecer + carência de 3 viagens válidas (≥ 0,30 km) para evitar resíduo do tanque anterior', 'Correção de horário ao registrar abastecimento no dia atual'] },
         { ver: 'v2.3.0', items: ['Compatibilidade iPhone (iOS): ícones Apple, safe-area (Notch/Home), anti-zoom em campos e guia de instalação no Safari', 'Correção de erro no iPhone ao limpar pareamento e avisos claros para Modo Só GPS ou navegador Bluefy (BLE)', 'Exportação CSV/JSON compatível com PWA iOS e destravamento de alertas por voz no Safari'] },
@@ -4891,6 +5195,7 @@
       updatePowerButtonsUi();
       renderMatrix();
       renderDiscoveredSensorsBox();
+      initNativeBgListeners();
       startGpsAlwaysOn();
 
       document.getElementById('btnGpsOnlyMode')?.addEventListener('click', () => {
@@ -4899,13 +5204,14 @@
           clearInterval(appState.gpsOnlyTimer);
           appState.gpsOnlyTimer = null;
           appState.gpsOnlyRunning = false;
-          closeActiveTrip('Modo Só GPS encerrado');
+          closeActiveTrip('Modo Só GPS encerrado', false, true);
           const b = document.getElementById('btnGpsOnlyMode');
           if (b) { b.textContent = '📍 Só GPS'; b.className = 'px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-xs font-bold'; }
         } else {
           if (appState.liveRunning) return showToast('Já está conectado ao scanner OBD-II!');
           appState.gpsOnlyRunning = true;
           startNewSession('Modo Só GPS', '', '', true);
+          startNativeBgService('Gravando telemetria Só GPS em 2º plano');
           document.getElementById('btnEndTripNow')?.classList.remove('hidden');
           const b = document.getElementById('btnGpsOnlyMode');
           if (b) { b.textContent = '⏹️ Parar GPS'; b.className = 'px-2.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold'; }
@@ -4962,6 +5268,26 @@
             appState.sessions.sort((a, b) => new Date(b.startedAt) - new Date(a.startedAt));
             renderAllSessionViews();
           }
+          if (data.lastEcu0131Km !== undefined && data.lastEcu0131Km !== null && !isNaN(parseFloat(data.lastEcu0131Km))) {
+            appState.lastEcu0131Km = parseFloat(data.lastEcu0131Km);
+            localStorage.setItem('civic2007_last_0131_km', String(appState.lastEcu0131Km));
+          }
+          if (data.oilLastKm !== undefined && data.oilLastKm !== null && String(data.oilLastKm).trim() !== '' && !isNaN(parseFloat(data.oilLastKm))) {
+            localStorage.setItem('openobd_oil_last_km_' + getActiveVehicleId(), String(Math.round(parseFloat(data.oilLastKm))));
+            if (typeof renderMaintenanceCard === 'function') renderMaintenanceCard();
+          }
+          if (data.fuelBlend && FUEL_BLENDS[data.fuelBlend]) {
+            localStorage.setItem('civic2007_fuel_blend', data.fuelBlend);
+            const fbSel = document.getElementById('fuelBlendSelect');
+            if (fbSel) fbSel.value = data.fuelBlend;
+          }
+          if (data.fuelPrice !== undefined && data.fuelPrice !== null && String(data.fuelPrice).trim() !== '' && !isNaN(parseFloat(data.fuelPrice))) {
+            localStorage.setItem('civic2007_fuel_price', String(data.fuelPrice));
+            const fpIn = document.getElementById('fuelPriceInput');
+            if (fpIn) fpIn.value = data.fuelPrice;
+            const rfpIn = document.getElementById('refuelPriceInput');
+            if (rfpIn) rfpIn.value = data.fuelPrice;
+          }
           showToast(`✅ Backup restaurado: +${addedTrips} viagens e +${addedRefs} abastecimentos!`);
         } catch (err) {
           showToast('❌ Arquivo de backup inválido.');
@@ -4971,8 +5297,9 @@
       });
 
       document.getElementById('btnEndTripNow')?.addEventListener('click', () => {
-        closeActiveTrip('Viagem encerrada manualmente');
+        closeActiveTrip('Viagem encerrada manualmente', false, true);
       });
+      document.getElementById('btnMergeDuplicateTrips')?.addEventListener('click', mergeDuplicateStartSessions);
       document.getElementById('btnToggleWakeLock')?.addEventListener('click', async () => {
         appState.keepScreenOn = !appState.keepScreenOn;
         if (appState.keepScreenOn) {
@@ -5160,6 +5487,43 @@
       document.getElementById('btnReadOdoEcu').addEventListener('click', readOdometerForRefuel);
       document.getElementById('btnSaveRefuel').addEventListener('click', saveRefuelRecord);
       document.getElementById('btnScanFuelMixture').addEventListener('click', () => scanFuelMixtureNow());
+      document.getElementById('btnCalibrateStftBaseline')?.addEventListener('click', () => {
+        const veh = getActiveVehicle();
+        if (!veh) return showToast('Nenhum veículo ativo.');
+        const curBase = typeof veh.stftBaseline === 'number' ? veh.stftBaseline : 0;
+        if (curBase !== 0) {
+          if (confirm(`A referência STFT deste veículo já está calibrada em ${curBase > 0 ? '+' : ''}${curBase.toFixed(1)}%.\n\nOK = Zerar calibração (voltar para 0%)\nCancelar = Manter ou recalibrar pela leva atual`)) {
+            veh.stftBaseline = 0;
+            saveVehicles();
+            renderRefuelViews();
+            showToast('Referência STFT zerada (0%).');
+            return;
+          }
+        }
+        const vehRefs = getVehicleRefuels();
+        const activeRef = vehRefs[0];
+        if (!activeRef) return showToast('Registre um abastecimento primeiro para calibrar a referência STFT.');
+        const startMs = new Date(activeRef.ts).getTime();
+        const warmRows = [];
+        for (const s of getVehicleSessions()) {
+          const sMs = new Date(s.startedAt).getTime();
+          if (sMs >= startMs && !s.isGpsOnly && s.rows?.length > 1 && summarizeSession(s).distKm >= MIN_TRIP_KM_FOR_FUEL) {
+            for (const r of s.rows) {
+              if ((r.coolant || 0) >= 72 && (r.rpm || 0) > 500 && typeof r.stft === 'number' && r.fuelSys === 'Closed Loop' && (r.lambdaCmd || 1) < 1.5) {
+                warmRows.push(r);
+              }
+            }
+          }
+        }
+        if (!warmRows.length) {
+          return showToast('Sem amostras quentes (Closed Loop, ≥72°C) na leva atual para calibrar a referência STFT.');
+        }
+        const avgStft = +(warmRows.reduce((a, r) => a + r.stft, 0) / warmRows.length).toFixed(1);
+        veh.stftBaseline = avgStft;
+        saveVehicles();
+        renderRefuelViews();
+        showToast(`🎯 Referência STFT calibrada em ${avgStft > 0 ? '+' : ''}${avgStft.toFixed(1)}% (${warmRows.length} leituras). Futuros postos serão comparados contra esta referência!`);
+      });
       document.getElementById('refuelOdoInput').addEventListener('input', updateRefuelDeltaPreview);
 
       const syncRefuelTotals = (source) => {
@@ -5193,7 +5557,7 @@
       document.getElementById('btnConnectBLE').addEventListener('click', connectBLE);
       document.getElementById('btnForgetPorts').addEventListener('click', forgetSerialPorts);
       document.getElementById('btnAllSystems').addEventListener('click', runAllSystemsCheck);
-      document.getElementById('btnAnalyzeAll').addEventListener('click', () => runAnalysis(appState.sessions, 'Todas as Viagens'));
+      document.getElementById('btnAnalyzeAll').addEventListener('click', () => runAnalysis(getVehicleSessions(), 'Todas as Viagens'));
       document.getElementById('btnCopyAnalysis').addEventListener('click', () => {
         if (!lastAnalysisText) return showToast('Gere uma análise primeiro.');
         if (navigator.clipboard?.writeText) navigator.clipboard.writeText(lastAnalysisText).then(() => showToast('Análise copiada!'));
@@ -5316,11 +5680,15 @@
           knownPlaces: appState.knownPlaces,
           odoOffset: appState.odoOffset,
           lastKnownOdoKm: appState.lastKnownOdoKm,
+          lastEcu0131Km: appState.lastEcu0131Km,
+          oilLastKm: localStorage.getItem('openobd_oil_last_km_' + getActiveVehicleId()),
+          fuelBlend: document.getElementById('fuelBlendSelect')?.value || '',
+          fuelPrice: document.getElementById('fuelPriceInput')?.value || '',
           fuelCalibFactor: appState.fuelCalibFactor,
           refuels: appState.refuels,
           sessions: appState.sessions
         };
-        const jsonBlob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const jsonBlob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
         const fileName = `openobd_pulse_backup_${new Date().toISOString().slice(0, 10)}.json`;
         await exportOrDownloadFile(jsonBlob, fileName, 'Backup OpenOBD Pulse', 'Histórico de viagens, veículos e abastecimentos');
       });

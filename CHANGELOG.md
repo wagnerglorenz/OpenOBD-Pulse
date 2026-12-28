@@ -4,6 +4,17 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v2.5.0] - 2026-12-28
+### Adicionado & Corrigido
+- **Fim da Duplicação `"Partida do motor"` → `"Rota automática (movimento)"` (`index.html`)**: Ao entrar em movimento (`> 5 km/h` por 5s), a sessão inicial de partida agora é promovida no próprio registro em vez de abrir uma segunda viagem; removido o limite em memória de 50 sessões em `startNewSession` e adicionado o botão **`🧹 Mesclar partidas duplicadas`** (`mergeDuplicateStartSessions()`) em `📊 Custos`.
+- **Cut-Off, Aceleração Forte, EcoBar e Shadow para Carros Drive-by-Wire (`index.html`)**: Leitura do `PID 0145` (posição relativa da borboleta) no loop ao vivo e novos helpers compartilhados `isCutOffSample()` e `isHarshSample()` usados no resumo de viagem, barra Eco ao vivo, HUD do mapa e guia Shadow.
+- **Referência STFT Adaptativa por Veículo & Limpeza de Amostras (`index.html`)**: `computeRefuelBatchStats` agora filtra apenas leituras `Closed Loop` sem cut-off (`lambdaCmd < 1.5`), `estimateFuelMixtureFromEcu` desconta o `stftBaseline` do veículo ativo e foi adicionado o botão **`🎯 Calibrar Ref. STFT`** na aba `⛽ Posto`.
+- **Isolamento Multi-Veículo, Backup Compacto Completo & Alertas de Lacuna (`index.html`)**: `calcSessionsSince` e `#btnAnalyzeAll` passam a usar `getVehicleSessions()`; backup JSON compactado (`JSON.stringify` sem indentação) agora salva e restaura `lastEcu0131Km`, `oilLastKm`, `fuelBlend` e `fuelPrice`; cartões de viagem exibem badges de **`⚠️ Corte em movimento`** e **`⚠️ +X km fora do registro`** (via salto do `PID 0131`).
+- **Ponte Nativa Android via Capacitor (`OpenObdBackground`)**: Integração em `index.html` para serviço em 2º plano com notificação persistente, GPS nativo mesmo com tela apagada + música, listener `serviceStopped` e conexão Bluetooth SPP nativa (fallback para Web Serial/BLE no navegador).
+- **Service Worker (`sw.js`)**: Cache atualizado para `openobd-pulse-v17`.
+
+---
+
 ## [v2.4.1] - 2026-12-11
 ### Corrigido
 - **Distância e Tempo Real em 2º Plano (`summarizeSession` em `index.html`)**: Corrigido o cálculo que truncava intervalos `> 15s` para `1s`; agora utiliza distância real por Haversine entre coordenadas GPS válidas e tempo real decorrido em gaps de segundo plano ou modo `Só GPS`.

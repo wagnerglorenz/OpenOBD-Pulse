@@ -1,0 +1,86 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sync web assets into www/
+        run: npm run sync:www
+
+      - name: Sync web assets and Capacitor plugins into Android project
+        run: npx cap sync android
+
+      - name: Ensure Android SDK Platform 34
+        run: |
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            if [ ! -d "${ANDROID_HOME}/platforms/android-34" ]; then
+              yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+              "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
+            fi
+          fi
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x android/gradlew
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Stage APK artifact
+        run: |
+          mkdir -p dist-apk
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            cp android/app/build/outputs/apk/debug/app-debug.apk "dist-apk/OpenOBD-Pulse-${GITHUB_REF_NAME}-debug.apk"
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk "dist-apk/OpenOBD-Pulse-debug.apk"
+          fi
+          ls -lh dist-apk/
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenOBD-Pulse-android-apk
+          path: dist-apk/*.apk
+          if-no-files-found: error
+
+      - name: Upload APK to GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK_PATH="dist-apk/OpenOBD-Pulse-${GITHUB_REF_NAME}-debug.apk"
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "${APK_PATH}" --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" "${APK_PATH}" --title "OpenOBD Pulse ${GITHUB_REF_NAME}" --generate-notes
+          fi

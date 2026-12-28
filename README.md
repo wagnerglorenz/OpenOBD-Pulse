@@ -23,6 +23,20 @@
 
 ---
 
+## 🤖 App Android Nativo (APK — 2º Plano Real com Música)
+
+Para quem dirige ouvindo **Spotify, YouTube Music ou podcasts**, o navegador Chrome/PWA tem uma limitação do próprio sistema: ao perder o foco de áudio silencioso, o Android suspende o GPS e o JavaScript em **~60 segundos**.
+
+O **APK Android nativo (Capacitor)** resolve esse limite sem abrir mão da privacidade 100% local:
+
+- **`OpenObdForegroundService` (`location|connectedDevice`)**: mantém a gravação ativa com a tela apagada e música tocando normalmente, sem conflito de foco de áudio.
+- **Notificação silenciosa com botão `⏹ Parar`**: controle rápido para encerrar a sessão a qualquer momento.
+- **Encerramento limpo (`START_NOT_STICKY` + `stopWithTask="true"`)**: ao fechar o aplicativo pelos recentes, o serviço, o Bluetooth e o GPS param imediatamente — **0% de consumo de bateria** em segundo plano.
+- **Bluetooth Classic SPP nativo (`RFCOMM ELM327`) + GPS nativo**: conexão direta ao scanner OBD-II sem depender do Web Serial do Chrome.
+- **Onde baixar o APK**: disponível em **GitHub Releases** (compilado automaticamente pelo workflow `build-android-apk.yml`).
+
+---
+
 ## ⚡ Principais Funcionalidades
 
 - **Assistente Inicial de Configuração (Setup Wizard)**: Cadastro de múltiplos veículos (marca, modelo, cilindrada do motor, tipo de câmbio e combustível).
@@ -31,6 +45,10 @@
 - **Detector Estimado de Mistura (Gasolina % vs. Etanol %)**: Cálculo estequiométrico estimado por correção de combustível STFT e sonda lambda, além de classificador de postos de combustível.
 - **Diário de Abastecimento & Odômetro Inteligente**: Registro de litros e valor na bomba, odômetro integrado via ECU (PID 0131) ou manual, cálculo de km rodados e custo real por quilômetro.
 - **Mapas de Calor de Trajetos**: Visualização Leaflet/OpenStreetMap colorida por intensidade de consumo e trânsito.
+
+### Novidades da `v2.5.0`
+- Fim da duplicação de sessões `"Partida do motor"`, cut-off real via `PID 0145` (`relTps`) + `lambdaCmd >= 1.85`, baseline adaptativo de STFT, indicador de cobertura `PID 0131`, backup compactado e script local privacy-safe [`scripts/analyze_backup.py`](scripts/analyze_backup.py) (nunca imprime coordenadas GPS).
+- Documentação viva: [`docs/MEMORIA_PROJETO.md`](docs/MEMORIA_PROJETO.md), [`docs/EVOLUTION.md`](docs/EVOLUTION.md) e [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
