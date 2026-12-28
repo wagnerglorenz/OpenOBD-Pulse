@@ -1,4 +1,4 @@
-const CACHE_NAME = 'openobd-pulse-v19';
+const CACHE_NAME = 'openobd-pulse-v20';
 const ASSETS = [
   './',
   './index.html',

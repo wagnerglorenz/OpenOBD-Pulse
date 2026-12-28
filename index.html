@@ -1179,7 +1179,7 @@
           <div id="terminalOutput" class="mt-2 h-32 overflow-y-auto mono text-[10px] space-y-1 text-slate-300"></div>
           <div class="mt-2 pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <button id="btnCheckUpdateManual" type="button" class="px-2.5 py-1.5 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/40 text-[11px] font-semibold">
-              🔄 Verificar Atualização (<span id="appVersionBadge">v2.6.1</span>)
+              🔄 Verificar Atualização (<span id="appVersionBadge">v2.6.2</span>)
             </button>
             <button id="btnResetVehicles" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 text-[11px] font-semibold">
               🔄 Resetar veículos e configuração inicial
@@ -1197,7 +1197,7 @@
             <img src="./icon.svg" class="w-11 h-11 rounded-xl border border-slate-700" alt="OpenOBD Pulse" />
             <div>
               <h2 class="text-base font-black text-white">OPEN<span class="text-cyan-400">OBD</span> <span class="text-emerald-400">PULSE</span></h2>
-              <p class="text-xs text-emerald-300 font-bold">Versão instalada: <span id="aboutAppVersion">v2.6.1</span></p>
+              <p class="text-xs text-emerald-300 font-bold">Versão instalada: <span id="aboutAppVersion">v2.6.2</span></p>
             </div>
           </div>
           <button id="btnCheckUpdateAbout" type="button" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs">
@@ -5537,7 +5537,7 @@
       );
     }
 
-    const APP_VERSION = '2.6.1';
+    const APP_VERSION = '2.6.2';
     const LOCAL_SCHEMA_VERSION = 2;
     let swRegistrationRef = null;
 
@@ -5550,6 +5550,7 @@
       if (!box) return;
 
       const fallback = [
+        { ver: 'v2.6.2', items: ['Ícone oficial do OpenOBD Pulse no Android (ícone adaptativo com fundo #0B0F17) e splash screen escura em todas as resoluções'] },
         { ver: 'v2.6.1', items: ['APK Android assinado com chave fixa (atualizações nativas instalam por cima sem perder dados)', 'Atualização unificada Android + iPhone: app carrega automaticamente a versão mais recente do GitHub Pages com cache offline'] },
         { ver: 'v2.6.0', items: ['Editor completo de abastecimento e odômetro com recálculo em cascata (deltaKm, km/L, R$/km, odoOffset)', 'Motor Químico v2: filtro de cruzeiro estável, mediana + média aparada (15%), IQR e diagnóstico lenta vs. cruzeiro', 'Separação automática de levas ancorada no PID 0131, purga de 15 km / 1,5 L e desconvolução de tanque parcial', 'Detector automático de troca de lote não registrada e ranking de postos com etanol isolado e confiança'] },
         { ver: 'v2.5.0', items: ['Eliminada duplicação "Partida do motor" → "Rota automática (movimento)" + botão Mesclar partidas duplicadas', 'Cut-Off, aceleração forte, EcoBar e Shadow calibrados com PID 0145 (drive-by-wire)', 'Referência STFT adaptativa por veículo e filtro Closed Loop sem cut-off na mistura', 'Escopo multi-veículo, backup JSON compacto completo e badges de corte em movimento / km fora do registro (0131)', 'Ponte nativa Android Capacitor (serviço em 2º plano, GPS contínuo e Bluetooth SPP)'] },

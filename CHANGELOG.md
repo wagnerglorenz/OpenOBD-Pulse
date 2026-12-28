@@ -4,6 +4,14 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v2.6.2] - 2026-12-28
+### Visual & Android
+- **Ícone Oficial no Instalador e Launcher Android (`android/app/src/main/res/mipmap-*`, `ic_launcher_background.xml`)**: Substituídos os ícones padrão do Capacitor pelo ícone oficial do **OpenOBD Pulse** (`icon-512.png`) em todas as densidades (`mdpi` a `xxxhdpi`), com fundo adaptativo escuro `#0B0F17`, versão circular e zona segura de 66%.
+- **Splash Screen Escura (`drawable*/splash.png`)**: Geradas telas de abertura escuras (`#0B0F17`) com o ícone centralizado preservando todas as resoluções retrato e paisagem.
+- **Service Worker (`sw.js`)**: Cache atualizado para `openobd-pulse-v20`.
+
+---
+
 ## [v2.6.1] - 2026-12-28
 ### Adicionado & Melhorado
 - **APK Android Assinado com Chave Fixa (`android/app/build.gradle`, `.github/workflows/build-android-apk.yml`)**: Pipeline atualizado para `assembleRelease` com keystore permanente armazenada em *GitHub Secrets* e `versionCode` / `versionName` derivados automaticamente de `version.json`, permitindo instalar futuras atualizações nativas diretamente por cima sem perder dados locais.

@@ -1,9 +1,9 @@
 {
-  "version": "2.6.1",
+  "version": "2.6.2",
   "minCompatibleVersion": "1.0.0",
   "schemaVersion": 2,
   "minCompatibleSchema": 1,
   "requiresReinstall": false,
   "downloadUrl": "https://wagnerglorenz.github.io/OpenOBD-Pulse/",
-  "notes": "APK Android com chave de assinatura fixa + atualização unificada automática (Android e iPhone) via GitHub Pages com cache offline."
+  "notes": "Ícone oficial adaptativo do OpenOBD Pulse no instalador/launcher Android e splash screen escura em todas as resoluções."
 }
